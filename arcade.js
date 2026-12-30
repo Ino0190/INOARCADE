@@ -3,16 +3,26 @@
   const feature = document.querySelector('#feature');
   const title = document.querySelector('#feature-title');
   const image = document.querySelector('#feature-image');
+  const video = document.querySelector('#feature-video');
   const launch = document.querySelector('#launch');
   const announcement = document.querySelector('#announcement');
   if (!cards.length) return;
   const rotation = document.querySelector('#rotation');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const intervalMs = 6000;
+  const stillIntervalMs = 6000;
+  const videoIntervalMs = 9000;
   let current = 0;
   let timer;
   let playing = !reducedMotion.matches;
   let overLaunch = false;
+
+  function updateVideoPlayback() {
+    if (playing && !document.hidden && video.hasAttribute('src')) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  }
 
   function schedule() {
     clearTimeout(timer);
@@ -20,14 +30,15 @@
     timer = setTimeout(() => {
       select(current + 1, false);
       schedule();
-    }, intervalMs);
+    }, cards[current].dataset.video ? videoIntervalMs : stillIntervalMs);
   }
   function setPlaying(value) {
     playing = value;
-    const label = playing ? '自動切り替えを一時停止' : '自動切り替えを再開';
+    const label = playing ? '動画と自動切り替えを一時停止' : '動画と自動切り替えを再開';
     rotation.textContent = playing ? 'Ⅱ' : '▶';
     rotation.setAttribute('aria-label', label);
     rotation.title = label;
+    updateVideoPlayback();
     schedule();
   }
   function step(delta) {
@@ -50,6 +61,14 @@
     launch.setAttribute('aria-label', logo.alt + '：' + card.dataset.action);
     image.src = art.src;
     image.alt = art.alt;
+    video.hidden = true;
+    if (card.dataset.video) {
+      video.src = card.dataset.video;
+    } else if (video.hasAttribute('src')) {
+      video.removeAttribute('src');
+      video.load();
+    }
+    updateVideoPlayback();
     document.querySelector('#position').textContent = String(current + 1).padStart(2, '0');
     if (announce) announcement.textContent = logo.alt + '、' + cards.length + '作品中' + (current + 1) + '番目';
   }
@@ -63,8 +82,15 @@
   });
   rotation.hidden = cards.length < 2;
   rotation.addEventListener('click', () => setPlaying(!playing));
+  video.addEventListener('playing', () => {
+    if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) video.hidden = false;
+  });
+  video.addEventListener('error', () => { video.hidden = true; });
   reducedMotion.addEventListener('change', () => setPlaying(!reducedMotion.matches));
-  document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('visibilitychange', () => {
+    updateVideoPlayback();
+    schedule();
+  });
   launch.addEventListener('pointerenter', event => {
     if (event.pointerType === 'touch') return;
     overLaunch = true;
