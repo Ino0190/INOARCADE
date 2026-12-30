@@ -5,10 +5,6 @@
   const image = document.querySelector('#feature-image');
   const launch = document.querySelector('#launch');
   const announcement = document.querySelector('#announcement');
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  if (local && new URLSearchParams(location.search).get('local') === '1') {
-    for (const card of cards) card.href = '../' + card.dataset.local;
-  }
   let current = 0;
   function select(index, announce = true) {
     current = (index + cards.length) % cards.length;
