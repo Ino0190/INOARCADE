@@ -2,7 +2,7 @@
 
 **GitHub Pages で遊ぶ**　<https://ino0190.github.io/INOARCADE/>
 
-Forklift Works、Fleet Battle、平安京、PetMessenger、羅占盤（Meiban9）の入口をまとめたゲームセンターです。プレビューは左右のボタンで切り替えられます。作品カードを押すと各作品の公開ページへ進みます。
+Forklift Works、Fleet Battle、平安京、PetMessenger、羅占盤（Meiban9）の入口をまとめたゲームセンターです。トップのプレビューは6秒ごとに次の作品へ進みます。画像右上のボタンで一時停止・再開でき、左右のボタンで作品を選べます。作品カードを押すと各作品の公開ページへ進みます。
 
 ![ゲームセンターの画面](preview.jpg)
 
