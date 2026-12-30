@@ -8,7 +8,6 @@ Forklift Works、Fleet Battle、平安京、PetMessenger、羅占盤（Meiban9�
 
 `index.html` をブラウザーで開いてください。ポータルの画像とスタイルは同梱しています。ビルドは不要です。GitHub Pagesで手動公開するときは、このフォルダーの中身を同じ配置で置きます。作品のリンク・説明・並び順は `index.html` の作品一覧で管理します。
 
-手元のゲームへつないで確認する場合は、KiroProjectsフォルダーで `python3 -m http.server 8000 --bind 127.0.0.1` を実行し、<http://127.0.0.1:8000/GameCenter-public/?local=1> を開きます。このモードでは各カードの `data-local` にある同階層の作品に移動します。
 
 ## 掲載作品
 
