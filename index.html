@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14151d">
+  <meta name="description" content="フォークリフト、艦隊戦、平安京、ペットの手紙、9つの占術。INO ARCADE から5つのブラウザー作品へ。">
+  <title>INO ARCADE | ゲームセンター</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="arcade.js"></script>
+</head>
+<body>
+  <a class="skip" href="#library">作品一覧へ移動</a>
+  <header class="site-header">
+    <div class="wrap head-inner">
+      <h1><a class="brand" href="#top" aria-label="INO ARCADE ホーム"><span class="alien" aria-hidden="true"></span><span>INO <i>ARCADE</i></span></a></h1>
+      <a class="nav-link" href="#library"><span class="grid-icon" aria-hidden="true"></span>作品一覧</a>
+    </div>
+  </header>
+  <main id="top" class="wrap">
+    <section id="feature" class="feature" aria-label="作品プレビュー" hidden>
+      <div class="feature-copy">
+        <p class="feature-genre"><span aria-hidden="true"></span><span id="genre"></span></p>
+        <h2 id="feature-title"></h2>
+        <p id="synopsis"></p>
+        <a class="launch" id="launch"><span class="play-icon" aria-hidden="true"></span><span id="launch-label">ゲームを開く</span></a>
+      </div>
+      <div class="stage-art"><img id="feature-image" width="1200" height="660" alt=""></div>
+      <div class="selector" role="group" aria-label="プレビュー切り替え">
+        <button id="prev" type="button" aria-label="前の作品"><span class="chevron prev" aria-hidden="true"></span></button>
+        <span class="counter" aria-hidden="true"><b id="position"></b><span> / </span><span id="total"></span></span>
+        <button id="next" type="button" aria-label="次の作品"><span class="chevron" aria-hidden="true"></span></button>
+      </div>
+      <span class="sr-only" id="announcement" role="status"></span>
+    </section>
+    <section id="library" aria-labelledby="library-title">
+      <div class="section-head"><h2 id="library-title"><span class="slices" aria-hidden="true"></span>作品ラインナップ</h2><span class="rule" aria-hidden="true"></span></div>
+      <ul class="games">
+        <li>
+          <a class="card" href="https://ino0190.github.io/Forklift-Works/" data-local="ForkliftWorks-public/index.html" data-type="forklift" data-description="爪を差し込み、荷物をそっと降ろす。トラックの積み込みと倉庫の収納に挑む、6ステージの荷役ゲーム。" data-action="ゲームを開く">
+            <div class="thumb"><img src="assets/forklift.webp" width="1200" height="660" alt="橙色のフォークリフトと運転手"></div>
+            <div class="card-copy"><span class="category">荷役シミュレーション</span><h3 lang="en"><img class="wordmark" src="assets/logos/forklift-works.svg#on-dark" alt="Forklift Works"></h3><span class="arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </li>
+        <li>
+          <a class="card" href="https://ino0190.github.io/Fleet-Battle/" data-local="FleetBattle-public/index.html" data-type="fleet" data-description="煙を引く艦隊が日本海をゆく。1905年の艦船を間近に眺め、自分の艦隊に針路を指示しよう。" data-action="ゲームを開く">
+            <div class="thumb"><img src="assets/fleet.webp" width="1200" height="660" alt="海上を進む艦隊と煙突の煙"></div>
+            <div class="card-copy"><span class="category">艦隊シミュレーション</span><h3 lang="en"><img class="wordmark" src="assets/logos/fleet-battle.svg" alt="Fleet Battle"></h3><span class="arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </li>
+        <li>
+          <a class="card" href="https://ino0190.github.io/heiankyo/" data-local="heian-pages/index.html" data-type="heian" data-description="西暦900年、羅城門の先に広がる都へ。鞠の童になって大路を歩き、町の人に話しかけてみよう。" data-action="都を訪れる">
+            <div class="thumb"><img src="assets/heian.webp" width="1200" height="660" alt="平安京の朱雀門と往来する牛車"></div>
+            <div class="card-copy"><span class="category">歴史探索</span><h3><img class="wordmark" src="assets/logos/heiankyo.svg" alt="平安京"></h3><span class="arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </li>
+        <li>
+          <a class="card" href="https://ino0190.github.io/PetMessenger/" data-local="PostPet/index.html" data-type="pet" data-description="クマ、ネコ、イヌから相棒を選んで一緒に暮らす。書いたお手紙は、あなたのペットが相手の部屋までお届け。" data-action="ペットの部屋へ">
+            <div class="thumb"><img src="assets/pet.webp" width="1200" height="660" alt="丸いテーブルを囲むピンクのネコと黄色いクマ"></div>
+            <div class="card-copy"><span class="category">ペット・手紙</span><h3 lang="en"><img class="wordmark" src="assets/logos/petmessenger.svg" alt="PetMessenger"></h3><span class="arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </li>
+        <li>
+          <a class="card" href="https://rasenban.com/" data-local="meiban9/index.html" data-type="meiban" data-description="四柱推命、西洋占星術、算命学など、9つの占術から自分の命盤を読み解く。占術ごとの結果や相性を見比べよう。" data-action="占いを開く">
+            <div class="thumb"><img src="assets/meiban.webp" width="1200" height="660" alt="星図と9つの占術に囲まれた羅占盤のタイトル画"></div>
+            <div class="card-copy"><span class="category">占い · Meiban9</span><h3><img class="wordmark" src="assets/logos/rasenban.webp" alt="羅占盤"></h3><span class="arrow" aria-hidden="true">↗</span></div>
+          </a>
+        </li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
