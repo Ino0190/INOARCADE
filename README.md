@@ -31,6 +31,14 @@
 
 ## 紹介画像
 
-SPACE SKIPPERのプレビューは、連絡艇がワープ門に近づくゲーム映像です。Forklift Worksの車体をゲームから描画し、ポータル用の背景と組み合わせました。Fleet Battleはゲーム画面、平安京は朱雀門の画面を使用しています。PetMessengerは作品のスクリーンショットから部屋の部分を切り出し、羅占盤は作品の紹介画像を使いました。平安京の地形は国土地理院の数値標高モデルを加工したものです。各画像はWebP形式に変換しています。
+SPACE SKIPPERのプレビューは、連絡艇がワープ門に近づくゲーム映像です。Forklift Worksの車体をゲームから描画し、ポータル用の背景と組み合わせました。Fleet Battleはゲーム画面を使用しています。PetMessengerは作品のスクリーンショットから部屋の部分を切り出し、羅占盤は作品の紹介画像を使いました。平安京の地形は国土地理院の数値標高モデルを加工したものです。各画像はWebP形式に変換しています。
+
+### 平安京 Next版
+
+朱雀門と中納言邸を歩き、都を空から見渡す9秒間の映像をNext版で収録しました。作品カードを開くと、既存版とNext版を選べます。[紹介動画を見る](assets/heian.mp4)
+
+| 朱雀門前の往来 | 中納言邸の室内 | 大内裏の遠景 |
+| --- | --- | --- |
+| ![朱雀門前を行く人々と牛車](assets/heian.webp) | ![中納言邸の柱間と調度](assets/heian-next-shinden.webp) | ![夕方の都を上空から望む](assets/heian-next-miyako.webp) |
 
 PetMessengerと羅占盤の画像は © 2026 Ikuo Inouchi。各作品の表示条件は同梱文書を参照してください。[PetMessenger](assets/PetMessenger_LICENSE.md)・[羅占盤](assets/meiban9_LICENSE.md)

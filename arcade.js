@@ -59,8 +59,8 @@
     document.querySelector('#launch-label').textContent = card.dataset.action;
     launch.href = card.href;
     launch.setAttribute('aria-label', logo.alt + '：' + card.dataset.action);
-    image.src = art.src;
-    image.alt = art.alt;
+    image.src = card.dataset.featureImage || art.src;
+    image.alt = card.dataset.featureAlt || art.alt;
     video.hidden = true;
     if (card.dataset.video) {
       video.src = card.dataset.video;
