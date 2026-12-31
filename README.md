@@ -2,7 +2,7 @@
 
 **GitHub Pages で遊ぶ**　<https://ino0190.github.io/INOARCADE/>
 
-Forklift Works、Fleet Battle、平安京、PetMessenger、羅占盤（Meiban9）の入口をまとめたゲームセンターです。トップのプレビューは6秒ごとに次の作品へ進みます。画像右上のボタンで一時停止・再開でき、左右のボタンで作品を選べます。作品カードを押すと各作品の公開ページへ進みます。
+宇宙探索・交易ゲーム「SPACE SKIPPER」をはじめ、8作品を遊べるブラウザーゲームのポータルです。トップの動画は9秒ごとに次の作品へ進みます。画像右上のボタンで一時停止・再開でき、左右のボタンで作品を選べます。作品カードを押すと各作品の公開ページへ進みます。
 
 ![ゲームセンターの画面](preview.jpg)
 
@@ -14,6 +14,9 @@ Forklift Works、Fleet Battle、平安京、PetMessenger、羅占盤（Meiban9�
 
 | 作品 | 公開ページ |
 | --- | --- |
+| SPACE SKIPPER ― 遠星航路 | <https://ino0190.github.io/SpaceSkipper/> |
+| ショベルワークス | <https://ino0190.github.io/EXCAVATOR/> |
+| 箱庭農園 | [農園を開く](games/hakoniwa-farm/index.html) |
 | Forklift Works | <https://ino0190.github.io/Forklift-Works/> |
 | Fleet Battle | <https://ino0190.github.io/Fleet-Battle/> |
 | 平安京 | <https://ino0190.github.io/heiankyo/> |
@@ -24,10 +27,10 @@ Forklift Works、Fleet Battle、平安京、PetMessenger、羅占盤（Meiban9�
 
 作品一覧と大きなプレビューで同じロゴを使用しています。個別の画像は [assets/logos](assets/logos/) にあります。Forklift Worksは既存のロゴの暗色背景用配色、羅占盤は既存の金色の星盤と題字を横組みにしたものです。暗いカードでも読めるように羅占盤の金色を少し明るくしています。Fleet Battleは黒鉄色の銘板に真鍮色の太い活字を配し、二本煙突の艦影を左の紋章に収めました。平安京は朱雀門の朱印、PetMessengerは手紙を届けるネコをあしらいました。
 
-![5作品のロゴ一覧](logos.png)
+![既存5作品のロゴ例](logos.png)
 
 ## 紹介画像
 
-Forklift Worksの車体をゲームから描画し、ポータル用の背景と組み合わせました。Fleet Battleはゲーム画面、平安京は朱雀門の画面を使用しています。PetMessengerは作品のスクリーンショットから部屋の部分を切り出し、羅占盤は作品の紹介画像を使いました。平安京の地形は国土地理院の数値標高モデルを加工したものです。各画像はWebP形式に変換しています。
+SPACE SKIPPERのプレビューは、連絡艇がワープ門に近づくゲーム映像です。Forklift Worksの車体をゲームから描画し、ポータル用の背景と組み合わせました。Fleet Battleはゲーム画面、平安京は朱雀門の画面を使用しています。PetMessengerは作品のスクリーンショットから部屋の部分を切り出し、羅占盤は作品の紹介画像を使いました。平安京の地形は国土地理院の数値標高モデルを加工したものです。各画像はWebP形式に変換しています。
 
 PetMessengerと羅占盤の画像は © 2026 Ikuo Inouchi。各作品の表示条件は同梱文書を参照してください。[PetMessenger](assets/PetMessenger_LICENSE.md)・[羅占盤](assets/meiban9_LICENSE.md)
