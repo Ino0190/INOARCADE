@@ -102,6 +102,28 @@
   });
   launch.addEventListener('focus', schedule);
   launch.addEventListener('blur', schedule);
+
+  const library = document.querySelector('.library-rail');
+  const list = document.querySelector('#games');
+  const libraryPrev = library.querySelector('.library-prev');
+  const libraryNext = library.querySelector('.library-next');
+  function updateLibraryArrows() {
+    const overflow = list.scrollWidth > library.clientWidth + 1;
+    libraryPrev.hidden = libraryNext.hidden = !overflow;
+    libraryPrev.disabled = list.scrollLeft <= 1;
+    libraryNext.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
+  }
+  function scrollLibrary(direction) {
+    const cardWidth = list.firstElementChild.getBoundingClientRect().width;
+    const gap = parseFloat(getComputedStyle(list).columnGap);
+    list.scrollBy({left: direction * (cardWidth + gap), behavior: reducedMotion.matches ? 'auto' : 'smooth'});
+  }
+  libraryPrev.addEventListener('click', () => scrollLibrary(-1));
+  libraryNext.addEventListener('click', () => scrollLibrary(1));
+  list.addEventListener('scroll', updateLibraryArrows, {passive: true});
+  new ResizeObserver(updateLibraryArrows).observe(library);
+  updateLibraryArrows();
+
   select(0, false);
   feature.hidden = false;
   setPlaying(playing);

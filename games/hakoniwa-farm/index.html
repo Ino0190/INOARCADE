@@ -1,0 +1,2103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ターン制の農園開拓ゲーム。荒地を開墾し、天気と季節を読んで作物と果樹を育てる。">
+<title>箱庭農園</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:'Yu Gothic','游ゴシック',sans-serif;font-size:16px;background:#f2efe6;color:#333;padding:12px 16px;display:flex;flex-direction:column;overflow:hidden;--cell:clamp(44px,min(4vw,6.5vh),60px)}
+h1{font-size:22px;color:#1a365d;margin-right:8px}
+#top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.stat{font-size:16px;font-weight:700;white-space:nowrap}
+.stat span{color:#c05621}
+/* 3カラム：左パネル｜マップ（中央固定幅）｜右パネル。左右はブラウザ幅に応じて伸びる */
+#wrap{display:grid;grid-template-columns:minmax(280px,1fr) auto minmax(280px,1fr);gap:14px;flex:1;min-height:0}
+#center{display:flex;flex-direction:column;align-items:stretch;min-height:0}
+#map{display:grid;grid-template-columns:repeat(12,var(--cell));gap:2px;background:#d8d2c0;padding:5px;width:fit-content}
+.cell{width:var(--cell);height:var(--cell);position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;color:inherit;font-size:clamp(22px,calc(var(--cell)*.5),30px);line-height:1;user-select:none}
+.cell.sel{outline:3px solid #c53030;z-index:2}
+.cell:focus-visible{outline:3px solid #123e72;outline-offset:-4px;z-index:3}
+/* 畑=畝（横縞）＋土色の畦、水田=さざ波（縦縞）＋濃青の畦。空でも耕作地とわかる */
+.cell.t-field{background-image:repeating-linear-gradient(0deg,#9c6d3d 0 5px,#7f5730 5px 10px);box-shadow:inset 0 0 0 2px #6b4a26}
+.cell.t-paddy{background-image:repeating-linear-gradient(90deg,#7a9cc0 0 7px,#8fb2d3 7px 9px);box-shadow:inset 0 0 0 2px #567a9e}
+/* 各マスの質感。地形色（インラインの背景色）の上に模様だけを重ねる。
+   画像を使わずCSSのグラデーションで描く。角丸・影は付けない */
+.cell.t-waste{background-image:radial-gradient(rgba(90,60,30,.30) 1px,transparent 1.4px),radial-gradient(rgba(255,255,255,.18) 1px,transparent 1.4px);background-size:7px 7px,11px 11px;background-position:0 0,4px 5px}
+.cell.t-grass{background-image:repeating-linear-gradient(72deg,rgba(60,95,35,.30) 0 1px,transparent 1px 5px),repeating-linear-gradient(108deg,rgba(255,255,255,.16) 0 1px,transparent 1px 6px)}
+.cell.t-woods{background-image:repeating-linear-gradient(45deg,rgba(40,75,25,.22) 0 3px,transparent 3px 8px)}
+.cell.t-forest{background-image:repeating-linear-gradient(45deg,rgba(20,45,15,.34) 0 3px,transparent 3px 7px),repeating-linear-gradient(-45deg,rgba(20,45,15,.24) 0 3px,transparent 3px 7px)}
+.cell.t-rock{background-image:radial-gradient(circle at 30% 35%,rgba(70,70,65,.40) 0 4px,transparent 5px),radial-gradient(circle at 72% 70%,rgba(70,70,65,.32) 0 5px,transparent 6px),radial-gradient(circle at 20% 80%,rgba(255,255,255,.20) 0 3px,transparent 4px)}
+.cell.t-water{background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 2px,transparent 2px 6px),repeating-linear-gradient(90deg,rgba(20,70,120,.18) 0 4px,transparent 4px 9px)}
+.cell.t-canal{background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 2px #567a9e}
+/* 水路フラグ：地形を潰さず、上端に水色の帯を重ねる（土地はそのまま使える） */
+.cell.canal::before{content:'';position:absolute;left:0;right:0;top:0;height:5px;background:repeating-linear-gradient(90deg,#3d7ab5 0 6px,#8ec3e0 6px 12px);pointer-events:none}
+.cell.t-clearing{background-image:repeating-linear-gradient(28deg,rgba(90,60,30,.32) 0 4px,transparent 4px 9px)}
+.cell.t-orchard{background-image:radial-gradient(circle at 25% 30%,rgba(30,70,25,.35) 0 4px,transparent 5px),radial-gradient(circle at 70% 65%,rgba(30,70,25,.28) 0 5px,transparent 6px),repeating-linear-gradient(0deg,rgba(255,255,255,.10) 0 2px,transparent 2px 8px)}
+/* 石を積んだもの＝石畳、木で建てたもの＝板張り */
+.cell.t-well,.cell.t-sprink{background-image:repeating-linear-gradient(0deg,rgba(60,90,115,.28) 0 1px,transparent 1px 7px),repeating-linear-gradient(90deg,rgba(60,90,115,.28) 0 1px,transparent 1px 7px)}
+.cell.t-hut,.cell.t-store,.cell.t-stand,.cell.t-mill{background-image:repeating-linear-gradient(90deg,rgba(90,55,20,.30) 0 2px,transparent 2px 8px),linear-gradient(180deg,rgba(255,255,255,.16),transparent 60%)}
+/* 道路：アスファルト＋破線のセンターライン（向きで破線の方向を変える） */
+.cell.road-h::after{content:'';position:absolute;left:0;right:0;top:50%;height:2px;transform:translateY(-50%);background:repeating-linear-gradient(90deg,#e5e0d4 0 5px,transparent 5px 10px)}
+.cell.road-v::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;transform:translateX(-50%);background:repeating-linear-gradient(0deg,#e5e0d4 0 5px,transparent 5px 10px)}
+.cell .g{position:absolute;right:2px;bottom:0;font-size:14px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.cell .irr{position:absolute;left:1px;top:0;font-size:13px}
+.cell .weed{position:absolute;right:1px;top:0;font-size:14px}
+.cell .frost{position:absolute;left:1px;bottom:0;font-size:13px}
+/* 浸水中：水色を重ねて「今は手が出せない」ことを示す */
+.cell.flooded{box-shadow:inset 0 0 0 3px #2b6cb0}
+.cell.flooded::before{content:'';position:absolute;inset:0;background:rgba(43,108,176,.45)}
+.cell .grow{opacity:.5}/* 育成中の作物は薄く表示（何をどこに植えたか見える） */
+#planted{margin-top:8px;max-width:502px;font-size:15px;line-height:1.6;background:#fff;border:1px solid #ddd;padding:8px 10px}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
+.box{background:#fff;border:1px solid #ddd;padding:10px 12px}
+.box h2{font-size:17px;color:#1a365d;margin-bottom:6px;border-bottom:1px solid #eee;padding-bottom:4px}
+#introgoal[hidden]{display:none}
+#introgoal{border-left:4px solid #648453}
+#introsteps{display:flex;flex-wrap:wrap;gap:4px 12px;list-style:none;font-size:14px}
+#introsteps li[aria-current="step"]{color:#1a365d;font-weight:700}
+#introsteps li.done{color:#40653b}
+#introhint{margin-top:6px;font-size:14px;line-height:1.55}
+#actions button{display:block;width:100%;text-align:left;margin:3px 0}
+/* コマンドは全部見せる。箱の中で切らず、列ごとスクロールさせる */
+#tilebox{flex:0 0 auto}
+.tile-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tile-head h2{flex:1}
+#closetile{display:none}
+#logbox{flex:1;min-height:120px;display:flex;flex-direction:column}
+#schedule{max-height:170px;overflow-y:auto;font-size:15px;line-height:1.7}
+#market{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:15px}
+#landinfo{font-size:15px;line-height:1.9}
+#landdetail{font-size:14px;line-height:1.65;margin-top:4px}
+.chip{display:inline-block;margin-right:8px;white-space:nowrap}
+.chip i{display:inline-block;width:12px;height:12px;margin-right:3px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}
+button{font-family:inherit;font-size:15px;padding:6px 11px;border:1px solid #888;background:#fff;cursor:pointer;margin:2px 4px 2px 0}
+button:hover{background:#f0f0f0}
+button:disabled{opacity:.4;cursor:default}
+#endturn{font-size:17px;font-weight:700;background:#1a365d;color:#fff;padding:11px 24px;border:none;margin-top:10px;width:100%;max-width:none}
+#endturn:hover{background:#2c5282}
+#endturn.assess{background:#c05621}
+#endturn.assess:hover{background:#dd6b20}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:4px 8px;text-align:left;border-bottom:1px solid #e2e8f0}
+th{background:#1a365d;color:#fff;font-weight:700}
+td.num,th.num{text-align:right}
+tr.me{background:#fff5f5;font-weight:700}
+#log{font-size:14px;overflow-y:auto;line-height:1.7;flex:1;min-height:0}
+.dim{color:#718096;font-size:14px;margin-top:6px;line-height:1.5}
+#legend{margin-top:8px;max-width:none;font-size:14px;color:#718096;line-height:1.5}
+#legend summary{cursor:pointer;font-weight:700}
+#tileinfo{font-size:16px;line-height:1.6;margin-bottom:4px}
+.price{color:#718096;font-size:14px}
+#assessin{font-size:14px;color:#c05621;font-weight:700;margin-left:8px}
+/* 3カラムが入らない幅では縦積みにして、ページ全体をスクロールできるようにする */
+@media (max-width:1180px){
+  html,body{height:auto}
+  body{overflow:auto}
+  #wrap{display:flex;flex-direction:column;flex:none}
+  .col{overflow:visible;min-height:0}
+  #farm-controls{display:contents}
+  #center{order:1;align-items:flex-start;max-width:100%}
+  #farm-controls > .box:not(#introgoal):not(#tilebox){order:2}
+  #farm-status{order:3}
+  #tilebox{display:none;position:fixed;z-index:10;inset:auto 0 0;max-height:min(50vh,390px);max-height:min(50dvh,390px);overflow:auto;
+    padding:0 12px calc(14px + env(safe-area-inset-bottom));border:1px solid #bdc7bb;border-radius:14px 14px 0 0;box-shadow:0 -5px 24px #192b2530}
+  #tilebox[data-open]{display:block}
+  .tile-head{position:sticky;top:0;background:#fff;padding-top:6px;z-index:1}
+  #closetile{display:block;min-height:40px;margin-right:0}
+  #actions button{min-height:42px}
+  #logbox{flex:0 0 auto}
+  #log{max-height:260px}
+  #schedule{max-height:none}
+}
+/* スマホ：地図が画面幅より広い時は地図だけ横スクロール（ピンチ不要でパンできる） */
+@media (max-width:640px){
+  body{padding:10px 10px}
+  #center{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #planted{max-width:none}
+}
+button.visit{font-size:15px;padding:2px 6px;margin:0;border:none;background:none;color:#21537f;text-decoration:underline;cursor:pointer;text-align:left}
+button.visit:hover{background:#edf2f4}
+#viewbar,#sharebar{display:none;align-items:center;gap:10px;font-size:16px;padding:8px 12px;margin-bottom:10px}
+#viewbar{background:#edf2f4;color:#183251;border-left:4px solid #21537f}
+#viewbar #viewname{font-weight:700}
+#sharebar{background:#f4f4ef;color:#7a471a;border-left:4px solid #ba8425;flex-wrap:wrap}
+#shareurl{font-family:inherit;font-size:15px;padding:5px 8px;border:1px solid #888;background:#fff;flex:1;min-width:260px}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>🚜 箱庭農園</h1>
+  <div class="stat" id="farmnamev"></div>
+  <div class="stat">第<span id="turn"></span>ターン（第<span id="season"></span>期・<span id="seasonname"></span>）</div>
+  <div class="stat">⏳次のターンまで <span id="nextin">--:--</span></div>
+  <button id="autoturn" type="button" aria-pressed="true" title="オフにすると手動でターンを進める">自動進行 ON</button>
+  <div class="stat">天気 <span id="weatherv"></span></div>
+  <div class="stat">⚡行動力 <span id="ap"></span></div>
+  <div class="stat">🪵木材 <span id="woodv"></span></div>
+  <div class="stat">🪨石材 <span id="stonev"></span></div>
+  <div class="stat">🧑‍🌾人手 <span id="workerv"></span></div>
+  <div class="stat">💰資金 <span id="moneyv"></span></div>
+  <div class="stat">📦在庫 <span id="stockv"></span></div>
+  <button id="sell">売る</button>
+  <button id="share">自分の農園のURL</button>
+  <button id="reset">農園を捨てて新規開拓</button>
+</div>
+<div id="viewbar"><span id="viewname"></span>を見ている（閲覧モード・操作はできない）<button id="leaveview">自分の農園に戻る</button></div>
+<div id="sharebar">
+  <span>このURLを渡すと、相手が自分の農園を見に行ける</span>
+  <input id="shareurl" type="text" readonly>
+  <button id="sharecopy">コピー</button>
+  <button id="shareclose">閉じる</button>
+</div>
+<div id="wrap">
+  <div class="col" id="farm-controls">
+    <section class="box" id="introgoal" aria-labelledby="introtitle" hidden>
+      <h2 id="introtitle">最初の目標</h2>
+      <ol id="introsteps"><li>初収穫</li><li>初売却</li><li>耕運機</li></ol>
+      <p id="introhint"></p>
+    </section>
+    <div class="box" id="tilebox"><div class="tile-head"><h2>コマンド（選択タイル）</h2><button id="closetile" type="button">閉じる</button></div><div id="tileinfo" tabindex="-1">マップのタイルを選ぶ</div><div id="actions"></div></div>
+    <div class="box"><h2>農園の内訳</h2><div id="landinfo"></div><div id="landdetail"></div><div id="plantbar"></div><div id="planted"></div></div>
+    <div class="box"><h2>農機・資材ショップ</h2><div id="shop"></div><div id="unlockinfo" class="dim"></div></div>
+  </div>
+  <div id="center">
+    <div id="map" role="group" aria-label="農園の地図。矢印キーで移動、Enterキーで選択"></div>
+    <div id="legend">
+      <details><summary>凡例・ルール詳細</summary>
+        ・横縞=畑（畝）／縦縞=水田／薄い絵文字=育成中／濃い絵文字＋!=収穫可／⚠=熟れすぎ・落果注意／💧=灌漑（収量×1.5）<br>
+        ・開墾🚧は草地1ターン・荒地3ターンかかる（雨の日は進まない）。耕運機で期間半分＆0AP（1ターン2マスまで）<br>
+        ・木材は🌲林の伐採+2／🌳森の伐採+4、石材は🪨採石+4。足りない分は資材屋で買える（0AP・木材5=110G／20=400G、石材5=130G／20=470G）<br>
+        ・収穫は0APで1ターン1回。コンバインがあれば隣接する収穫可能な同一作物を一括収穫。熟して3ターン目から傷み、9ターンで枯れる<br>
+        ・トラクターがあれば隣接する同一作物へ一括施肥・一括除草。単作は収量で不利だが作業効率は上がる<br>
+        ・育成中盤で一度だけ雑草が出る（放置で生育-1・収量-25%）。収穫後は土を耕すまで再作付け不可。耕運機なら同じ前作の隣接区画を一括耕起<br>
+        ・自動進行がONのときは、1時間で1ターン進む。閉じている間の分も次回に反映する。OFFのときは「次のターンへ」で進める<br>
+        ・日照り🔥は灌漑なしの畑が育たず傷む。水路〰・井戸⛲（周囲2マス）・スプリンクラーで防げる<br>
+        ・水路〰は地形の上に重ねて引く（畑や草地はそのまま使える）。川・池か、水源につながった水路の隣にだけ引ける<br>
+        ・夏は台風🌀が約1/10で来る。川沿いの2〜5マスが洪水で浸水し、育てていた作物は流される。浸水は2ターンで引き、跡地は土づくり待ち<br>
+        ・冬は霜🧊が約1/5で降りる。冬が旬の作物だけ生育する。ほかの作物は収量-20%/回（最大-60%）。スプリンクラー💦の範囲では霜による減収を防げる<br>
+        ・🍠🫘は乾燥に強い（日照りOK・灌漑ボーナスなし）<br>
+        ・隣が同じ作物だと-10%/枚、違う作物なら+5%/枚、豆🫘の隣は+15%<br>
+        ・査定は10ターンごと。順位で賞金600〜100G、作物別1位はさらに+150G<br>
+        ・収穫物は在庫📦へ（容量40pt＋倉庫1棟80pt）。あふれると投げ売り×0.7<br>
+        ・「売る」でまとめ売り。80pt〜×1.1／150pt〜×1.2／250pt〜×1.35<br>
+        ・道路（壊せない）沿いにだけ倉庫🏠と販売所🏪を建てられる。販売所=売却0AP＆単価×1.2<br>
+        ・果樹🌿は苗木から成木まで2.5〜3.5年（1年=40ターン）。成木を買えば高いが2年。成木後は旬に年1回だけ実り、放置4ターンで落果<br>
+        ・オリーブ🫒は乾いた土が好き（灌漑なし×1.3・灌漑地×0.8）。みかん🍊は冬が旬<br>
+        ・スプリンクラー💦は周囲2マスを灌漑し、霜による減収も防ぐ（0AP＋400G）<br>
+        ・相場：売りすぎた作物は値下がり（最低50%）、時間で100%へ回復。査定ごとに市場ニュースで変動<br>
+        ・旬は「収穫した季節」で判定（×1.3。苦手な季節の収穫は×0.7）。育成中も旬なら生育+1。収穫予定は今日と明日の天気を使い、その後は概算<br>
+        ・ランキングの農園名をクリックすると、その農園の地図と作付けを見に行ける（相手の許可はいらない・操作はできない）<br>
+        ・「自分の農園のURL」を作ると、実在の相手にも自分の農園を見せられる（押した時点の記録がURLに入る。サーバーには何も保存しない）<br>
+        ・記録はこのブラウザの中だけ。別の端末やブラウザでは別の農園になる。ランキングの5農園はNPC<br>
+        ・収穫物は日持ちを過ぎると傷んで減る（🍓8／🍅12／🥬20／🥕30／🥔🍠🎃40／🌾🫘60ターン）。倉庫1棟ごとに傷む速さが2割落ちる<br>
+        ・加工場🏭（道路沿い・600G＋木材12）で加工品にできる。🍯ジャム×1.6／🥫漬物×1.5／🍢干し芋×1.55／🫙オイル×1.5／🍶味噌×1.9。日持ちは60〜120ターン。投入は0AP・1ターン1回・同時2本。傷みかけは自動投入<br>
+        ・作業小屋があれば人を雇える（支度金200G・賃金25G/ターン・最大3人）。1人が毎ターン2件（収穫→除草→耕起）を行動力とは別枠でこなす。賃金を払えないと辞める
+      </details>
+    </div>
+    <button id="endturn">ターン終了 ▶</button>
+  </div>
+  <div class="col" id="farm-status">
+    <div class="box"><h2>収穫予定</h2><div id="schedule"></div></div>
+    <div class="box"><h2>在庫の鮮度 <span class="dim" style="margin:0">日持ちを過ぎると傷む</span></h2><div id="stockbox"></div></div>
+    <div class="box"><h2>加工場と人手</h2><div id="millbox"></div></div>
+    <div class="box"><h2>相場 <span class="dim" style="margin:0">売りすぎると下落・時間で回復</span></h2><div id="market"></div><div id="markethist"></div></div>
+    <div class="box"><h2>ランキング（今期）<span id="assessin"></span></h2><table id="rank"></table><div id="nextassess" class="dim"></div></div>
+    <div class="box" id="logbox"><h2>ログ</h2><div id="log"></div></div>
+  </div>
+</div>
+<script src="dashboard-kit.js"></script>
+<script>
+'use strict';
+const W=12,H=12,SAVE='hakoniwa-farm-v11';
+// 実時間1時間で1ターン自動更新。ブラウザやPCを閉じていても時間は進み、
+// 次に開いたとき留守のあいだのターンをまとめて処理する
+const TURN_MS=60*60*1000;
+const CATCHUP_MAX=240; // まとめ処理の上限（10日ぶん）。これを超える留守は切り捨てる
+
+// 地形定義
+const TER={
+  waste:{name:'荒地',bg:'#c9b088',e:''},
+  grass:{name:'草地',bg:'#b5cd7e',e:''},
+  woods:{name:'林',bg:'#8bb164',e:'🌲'},
+  forest:{name:'森',bg:'#557a3e',e:'🌳'},
+  rock:{name:'岩場',bg:'#a3a39a',e:'🪨'},
+  water:{name:'水辺',bg:'#5b9bd5',e:''},
+  clearing:{name:'開墾中',bg:'#b5966a',e:'🚧'},
+  field:{name:'農地',bg:'#96683c',e:''},
+  paddy:{name:'水田',bg:'#7a9cc0',e:''},
+  canal:{name:'水路',bg:'#8ec3e0',e:'〰'},
+  well: {name:'井戸',bg:'#b8d4e8',e:'⛲'},
+  hut:{name:'作業小屋',bg:'#c99a5f',e:'🛖'},
+  store:{name:'倉庫',bg:'#a8a86a',e:'🏠'},
+  road:{name:'道路',bg:'#8f8a7e',e:''},
+  stand:{name:'販売所',bg:'#d9a05f',e:'🏪'},
+  orchard:{name:'果樹園',bg:'#7d9c5a',e:'🌳'},
+  mill:{name:'加工場',bg:'#c98a5f',e:'🏭'},
+  sprink:{name:'スプリンクラー',bg:'#b8d4e8',e:'💦'}
+};
+
+// 果樹定義。成木になった後、それぞれの旬に年1回だけ実る。実は4ターンで落ちる
+// 1年=40ターン。苗木は成木まで2.5〜3.5年。成木(adult)を買えば残り80ターン（2年）
+const TREES=[
+  {id:'apple', name:'りんご', e:'🍎', mature:130, yield:70,  cost:100, adult:500, unlock:12, good:['autumn']},
+  {id:'mikan', name:'みかん', e:'🍊', mature:130, yield:65,  cost:100, adult:500, unlock:14, good:['winter']},
+  {id:'peach', name:'桃',     e:'🍑', mature:100, yield:80,  cost:120, adult:550, unlock:18, good:['summer']},
+  {id:'olive', name:'オリーブ',e:'🫒', mature:140, yield:110, cost:150, adult:700, unlock:22, good:['autumn'], dryLover:true}
+];
+// dryLover=乾いた土が好き。灌漑なしで×1.3、灌漑地だと×0.8
+
+// 作物定義（unlock=累計収穫回数）。生育はゆっくり、雨の日は+2進む
+const CROPS=[
+  {id:'carrot', name:'にんじん', e:'🥕', turns:10, yield:14, unlock:0,  paddy:false, good:['spring','autumn'], bad:['summer']},
+  {id:'potato', name:'じゃがいも',e:'🥔', turns:16, yield:32, unlock:2,  paddy:false, good:['spring'],          bad:['winter']},
+  {id:'sweet',  name:'さつまいも',e:'🍠', turns:18, yield:42, unlock:3,  paddy:false, dry:true, good:['summer','autumn'], bad:['winter']},
+  {id:'rice',   name:'米',       e:'🌾', turns:36, yield:150,unlock:4,  paddy:true, plant:['spring'], good:['summer','autumn'], bad:['winter']},
+  {id:'cabbage',name:'キャベツ', e:'🥬', turns:16, yield:46, unlock:6,  paddy:false, good:['winter','spring'], bad:['summer']},
+  {id:'beans',  name:'豆',       e:'🫘', turns:18, yield:65, unlock:8,  paddy:false, dry:true, good:['summer'], bad:['winter']},
+  {id:'tomato', name:'トマト',   e:'🍅', turns:20, yield:80, unlock:10, paddy:false, good:['summer'],          bad:['winter']},
+  {id:'pumpkin',name:'かぼちゃ', e:'🎃', turns:24, yield:130,unlock:16, paddy:false, good:['summer','autumn'], bad:['winter']},
+  {id:'berry',  name:'いちご',   e:'🍓', turns:26, yield:170,unlock:24, paddy:false, good:['spring'],          bad:['summer']}
+];
+// 1季節=10ターン。にんじんは1季節で回る早生、米は春に植えて秋に刈る（約2.5季節）
+// dry:true = 乾燥に強い。日照りでも育ち傷まないが、灌漑ボーナス×1.5は付かない
+// good=旬（生育+1・収量×1.3） bad=苦手な季節（収量×0.7）
+
+// 加工品。加工場に原料を入れると数ターン後に完成品が在庫へ戻る
+// gain=原料ptに対する完成品pt（値打ちが上がる）。shelf=日持ち。待ち時間が長いものほど得
+// 手作業を増やさないのが要点：投入は0AP・1ターン1回、あとは自動で進む
+const PRODUCTS=[
+  {id:'jam',    name:'ジャム',        e:'🍯', from:['berry','apple','peach'], gain:1.6, turns:3, shelf:60},
+  {id:'pickles',name:'漬物',          e:'🥫', from:['cabbage','carrot'],      gain:1.5, turns:3, shelf:60},
+  {id:'dried',  name:'干し芋',        e:'🍢', from:['sweet'],                 gain:1.55,turns:4, shelf:80},
+  {id:'oil',    name:'オリーブオイル',e:'🫙', from:['olive'],                 gain:1.5, turns:4, shelf:100},
+  {id:'miso',   name:'味噌',          e:'🍶', from:['beans','rice'],          gain:1.9, turns:6, shelf:120}
+];
+const MILL_CAP=60;   // 1回に投入できる原料pt
+const MILL_LINES=2;  // 同時に走らせられる加工の本数
+function hasMill(){return countTiles('mill')>0;}
+function productsFor(id){return PRODUCTS.filter(p=>p.from.includes(id));}
+
+// 季節。1期（10ターン）ごとに巡る
+const SEASONS={
+  spring:{name:'春',e:'🌸'},
+  summer:{name:'夏',e:'🌻'},
+  autumn:{name:'秋',e:'🍂'},
+  winter:{name:'冬',e:'⛄'}
+};
+const SEASON_ORDER=['spring','summer','autumn','winter'];
+function seasonOf(turn){return SEASON_ORDER[Math.floor((turn-1)/SEASON)%4];}
+function yearOf(turn){return Math.floor((turn-1)/(SEASON*4))+1;}
+function nextTreeFruitIn(tl,t,turn=S.turn){
+  if(tl.fruit)return 0;
+  const matureIn=tl.grown?0:Math.max(1,t.mature-(tl.g||0));
+  for(let n=Math.max(1,matureIn);n<=matureIn+SEASON*4;n++){
+    const at=turn+n;
+    if(t.good.includes(seasonOf(at))&&tl.lastFruitYear!==yearOf(at))return n;
+  }
+  return matureIn+SEASON*4;
+}
+
+// 天気。日照りは灌漑なしの畑が育たず傷む（収量ダウン）
+const WEATHER={
+  sun:    {name:'晴れ',  e:'☀️'},
+  rain:   {name:'雨',    e:'🌧'},
+  drought:{name:'日照り',e:'🔥'},
+  typhoon:{name:'台風',  e:'🌀'},
+  frost:  {name:'霜',    e:'🧊'}
+};
+// 天気の出やすさは季節で変わる（夏は日照りが多い、冬はほぼ晴れ）
+// 台風は夏だけ。約1/10で来て、川沿いが洪水で浸水する
+const WEATHER_P={
+  spring:{sun:0.50,rain:0.40},
+  summer:{sun:0.42,rain:0.23,typhoon:0.10},
+  autumn:{sun:0.55,rain:0.35},
+  winter:{sun:0.58,rain:0.20,frost:0.20} // 霜は冬だけ。約1/5で降りて収量が落ちる
+};
+function rollWeather(seas){
+  const p=WEATHER_P[seas]||WEATHER_P.spring, r=Math.random();
+  let acc=p.sun;            if(r<acc)return 'sun';
+  acc+=p.rain;              if(r<acc)return 'rain';
+  acc+=(p.typhoon||0);      if(r<acc)return 'typhoon';
+  acc+=(p.frost||0);        if(r<acc)return 'frost';
+  return 'drought';
+}
+// 霜で傷む1回あたりの収量減と上限回数（冬が旬の作物とスプリンクラー範囲は無傷）
+const FROST_LOSS=0.2, FROST_MAX=3;
+const isWet=wx=>wx==='rain'||wx==='typhoon'; // 雨と台風は水が入る＝生育+2・開墾は進まない
+const FLOOD_TURNS=2; // 浸水が引くまでのターン数
+const SEASON=10; // 査定サイクル＝1季節（ターン）
+
+// 農機定義。行動力は基本1。機械化・小屋で1ターンにできることが増える
+const TILLER_COST=500;
+const MACHINES=[
+  {id:'tiller',   name:'耕運機',       e:'⛏', cost:TILLER_COST, desc:'開墾が0APになる（1ターン2マスまで）＋工事期間半分'},
+  {id:'combine',  name:'コンバイン',   e:'🚜', cost:1200, desc:'隣接する収穫可能な同一作物を1回でまとめて収穫'},
+  {id:'tractor',  name:'トラクター',   e:'🚛', cost:1600, desc:'毎ターンの行動力+1＋隣接する同一作物へ一括施肥'},
+  {id:'breeding', name:'品種改良',     e:'🧬', cost:2200, desc:'全作物の収量+25%'}
+];
+
+// 資材屋。伐採・採石が追いつかない分は金で買える（0AP。まとめ買いは少し安い）
+const MATERIALS=[
+  {id:'wood', key:'wood', name:'木材',e:'🪵',qty:5, cost:110},
+  {id:'wood20',key:'wood', name:'木材',e:'🪵',qty:20,cost:400},
+  {id:'stone',key:'stone',name:'石材',e:'🪨',qty:5, cost:130},
+  {id:'stone20',key:'stone',name:'石材',e:'🪨',qty:20,cost:470}
+];
+function buyMaterial(id){
+  if(VIEW)return;
+  const m=MATERIALS.find(m=>m.id===id);
+  if(!m||S.money<m.cost)return;
+  S.money-=m.cost; S[m.key]+=m.qty;
+  log(`${m.e} ${m.name}を${m.qty}買った（-${m.cost}G・計${S[m.key]}）。`);
+  save(); render();
+}
+
+const NPCS=['山田農園','鈴木ファーム','田中農場','ベジ王国','みどりの丘'];
+function newNpcs(){return NPCS.map((n,i)=>({name:n,skill:0.85+i*0.11,season:0,money:0,total:0,tiles:genMap()}));}
+let S=null; // ゲーム状態
+let tilePanelOpen=false;
+let tileFocusIndex=0;
+
+// ---------- マップ生成 ----------
+function genMap(){
+  const t=[];
+  for(let y=0;y<H;y++){t.push([]);for(let x=0;x<W;x++)t[y].push({t:'waste',crop:null,g:0});}
+  const pattern=['river','pond','both'][Math.floor(Math.random()*3)];
+  if(pattern==='river'||pattern==='both'){
+    // 川：上から下へ蛇行
+    let x=2+Math.floor(Math.random()*(W-4));
+    for(let y=0;y<H;y++){
+      t[y][x].t='water';
+      if(Math.random()<0.35&&x<W-2)t[y][x+1].t='water';
+      x+=Math.floor(Math.random()*3)-1;
+      x=Math.max(1,Math.min(W-2,x));
+    }
+  }
+  if(pattern==='pond'||pattern==='both'){
+    // 池：中心からひし形に広げる
+    const cx=2+Math.floor(Math.random()*(W-4)),cy=2+Math.floor(Math.random()*(H-4));
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const d=Math.abs(x-cx)+Math.abs(y-cy);
+      if(d<=1||(d===2&&Math.random()<0.6))t[y][x].t='water';
+    }
+  }
+  // 草地・林・森・岩場を散らす
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(t[y][x].t!=='waste')continue;
+    // 建物に木材38本・石材9個ほど要るので、林と森を厚めに置く（伐採が序盤の生業になる）
+    const r=Math.random();
+    if(r<0.16)t[y][x].t='grass';
+    else if(r<0.38)t[y][x].t='woods';
+    else if(r<0.54)t[y][x].t='forest';
+    else if(r<0.64)t[y][x].t='rock';
+  }
+  // 道路：縦か横に1本まっすぐ通す（壊せない。川との交差は橋ということで）
+  if(Math.random()<0.5){
+    const ry=2+Math.floor(Math.random()*(H-4));
+    for(let x=0;x<W;x++)t[ry][x].t='road';
+  }else{
+    const rx=2+Math.floor(Math.random()*(W-4));
+    for(let y=0;y<H;y++)t[y][rx].t='road';
+  }
+  return t;
+}
+function nearRoad(x,y){
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=x+dx,ny=y+dy;
+    if(nx>=0&&ny>=0&&nx<W&&ny<H&&S.tiles[ny][nx].t==='road')return true;
+  }
+  return false;
+}
+
+// ---------- 灌漑判定 ----------
+let watered=new Set();   // 水辺＋水源に繋がった水路
+let wellZone=new Set();  // 井戸の周囲2マス（地下水なので水路網と独立）
+let sprinkZone=new Set();// スプリンクラーの周囲2マス。散水で霜も防げる
+function calcWater(){
+  watered=new Set(); wellZone=new Set(); sprinkZone=new Set();
+  const q=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(S.tiles[y][x].t==='water'){watered.add(x+','+y);q.push([x,y]);}
+    if(S.tiles[y][x].t==='well'||S.tiles[y][x].t==='sprink'){
+      const sp=S.tiles[y][x].t==='sprink';
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+        const nx=x+dx,ny=y+dy;
+        if(nx<0||ny<0||nx>=W||ny>=H)continue;
+        wellZone.add(nx+','+ny);
+        if(sp)sprinkZone.add(nx+','+ny);
+      }
+    }
+  }
+  while(q.length){
+    const [x,y]=q.pop();
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,ny=y+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H)continue;
+      const k=nx+','+ny;
+      const n=S.tiles[ny][nx];
+      if(!watered.has(k)&&(n.canal||n.t==='canal')){watered.add(k);q.push([nx,ny]);}
+    }
+  }
+}
+function nearWater(x,y){
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])
+    if(watered.has((x+dx)+','+(y+dy)))return true;
+  return false;
+}
+// 川・池に接している陸地（洪水で浸水する候補）
+function riversideTiles(){
+  const out=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(['water','road'].includes(tl.t))continue; // 道路は流されない
+    if(tl.flood)continue;
+    const touch=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].some(([dx,dy])=>{
+      const nx=x+dx,ny=y+dy;
+      return nx>=0&&ny>=0&&nx<W&&ny<H&&S.tiles[ny][nx].t==='water';
+    });
+    if(touch)out.push([x,y]);
+  }
+  return out;
+}
+// 台風の洪水。川沿いの数マスが浸水し、育てていた作物は流される
+function floodRiverside(){
+  const cand=riversideTiles();
+  if(!cand.length){log('🌀 台風が通り過ぎた。川から離れているので浸水はなかった。');return;}
+  const n=Math.min(cand.length,2+Math.floor(Math.random()*4)); // 2〜5マス
+  const picked=cand.sort(()=>Math.random()-0.5).slice(0,n);
+  let lostCrop=0,lostFruit=0,setback=0;
+  picked.forEach(([x,y])=>{
+    const tl=S.tiles[y][x];
+    if(tl.crop){
+      tl.lastCrop=tl.crop; tl.needsTilling=true;
+      tl.crop=null; tl.g=0; tl.fert=false; tl.dmg=0; tl.frost=0; tl.over=0; tl.weed=false; tl.weeded=false;
+      lostCrop++;
+    }
+    if(tl.t==='orchard'&&tl.fruit){tl.fruit=false;tl.fover=0;lostFruit++;} // 木は残る
+    if(tl.t==='clearing'){tl.work=(tl.work||1)+2;setback++;}
+    if(tl.t==='field'||tl.t==='paddy')tl.needsTilling=true; // 泥をかぶる
+    tl.flood=FLOOD_TURNS;
+  });
+  log(`🌊 洪水！ 川沿いの${picked.length}マスが浸水した（水が引くまで${FLOOD_TURNS}ターン）。`);
+  if(lostCrop)log(`💧 育てていた作物${lostCrop}枚が流された…土は泥をかぶった。`);
+  if(lostFruit)log(`🍂 果樹の実${lostFruit}本ぶんが落ちた。木は残っている。`);
+  if(setback)log(`🚧 開墾中の${setback}マスが崩れ、工事が2ターン延びた。`);
+}
+function isIrrigated(x,y){return watered.has(x+','+y)||nearWater(x,y)||wellZone.has(x+','+y);}
+function frostGuarded(x,y){return sprinkZone.has(x+','+y);} // 散水氷結法で霜を防ぐ
+function unlockedTrees(){return TREES.filter(t=>S.harvests>=t.unlock);}
+
+// ---------- ゲーム状態 ----------
+function newGame(farmName){
+  tilePanelOpen=false;
+  tileFocusIndex=0;
+  S={
+    farmName:(farmName||'').trim()||'わたしの農園',
+    autoProgress:true, nextTurnAt:Date.now()+TURN_MS,
+    turn:1, wood:0, stone:0, money:300,
+    harvests:0, hasSoldCrop:false, totalPts:0, seasonPts:0, hv:0, lots:[],
+    prices:Object.fromEntries([...CROPS,...TREES,...PRODUCTS].map(i=>[i.id,1])), // 相場（1.0=100%）
+    jobs:[], autoMill:true, mill:0, workers:0, autoWork:true,
+    perCrop:{}, seasonCrop:{},
+    machines:{}, tiles:genMap(), sel:null, log:[],
+    weather:rollWeather('spring'), forecast:rollWeather('spring'),
+    npcs:newNpcs()
+  };
+  S.ap=maxAP();
+  calcWater();
+  log(`🏡 「${S.farmName}」を開設した。1ターンにできることは1つ。まずは開墾から。`);
+  log('🕒 自動進行は1時間で1ターン。自分のペースで遊ぶときは、上の「自動進行」をオフにしよう。');
+  log('🛖 作業小屋やトラクターで1ターンの行動数が増える。焦らずコツコツ。');
+  save(); render();
+}
+function maxAP(){
+  let ap=1; // 基本1ターン1動作
+  if(countTiles('hut')>=1)ap++;   // 作業小屋+1（1棟まで）
+  if(S.machines.tractor)ap++;     // トラクター+1
+  return ap;
+}
+function countTiles(type){
+  let n=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(S.tiles[y][x].t===type)n++;
+  return n;
+}
+function capacity(){return 40+80*countTiles('store');} // 在庫容量：基本40pt＋倉庫1棟ごと+80pt
+function hasStand(){return countTiles('stand')>0;}
+// まとめ売りボーナス：一度に売る量が多いほど単価が上がる
+function bulkMult(pts){return pts>=250?1.35:pts>=150?1.2:pts>=80?1.1:1;}
+// ---------- 在庫と鮮度 ----------
+// 収穫物は収穫した順にロット（{id,pts,age}）で持つ。日持ちを過ぎたロットから傷んで減る
+// 根菜・米・豆は長持ち、いちご・トマト・桃は足が早い
+const SHELF={
+  carrot:30, potato:40, sweet:40, rice:60, cabbage:20, beans:60, tomato:12, pumpkin:40, berry:8,
+  apple:20, mikan:20, peach:10, olive:40
+};
+const SHELF_DEFAULT=24;
+const SPOIL_RATE=0.08;   // 日持ちを過ぎた分は毎ターン8%傷む
+function shelfOf(id){
+  const it=itemOf(id);
+  if(it&&it.shelf)return it.shelf;             // 加工品は自前の日持ちを持つ
+  return SHELF[id]!==undefined?SHELF[id]:SHELF_DEFAULT;
+}
+// 倉庫は貯蔵設備。1棟ごとに傷む速さが2割落ちる
+function spoilRate(){return SPOIL_RATE*Math.pow(0.8,countTiles('store'));}
+function stockTotal(){return (S.lots||[]).reduce((a,l)=>a+l.pts,0);}
+// 作物ごとの合計（表示・売却・相場計算用）
+function stockMap(){
+  const m={};
+  (S.lots||[]).forEach(l=>{m[l.id]=(m[l.id]||0)+l.pts;});
+  return m;
+}
+// あと何ターンで傷み始めるか（すでに傷んでいれば0）
+function freshLeft(lot){return Math.max(0,shelfOf(lot.id)-lot.age);}
+function spoilingPts(){return (S.lots||[]).filter(l=>freshLeft(l)<=0).reduce((a,l)=>a+l.pts,0);}
+function price(id){return (S.prices&&S.prices[id])!==undefined?S.prices[id]:1;}
+function itemOf(id){return CROPS.find(c=>c.id===id)||TREES.find(t=>t.id===id)||PRODUCTS.find(p=>p.id===id);}
+// 在庫の古いロットから原料を取り出す（傷みかけを先に使う）
+function consumeStock(ids,max){
+  const lots=(S.lots||[]).filter(l=>ids.includes(l.id)).sort((a,b)=>b.age-a.age);
+  let need=max,got=0;
+  for(const l of lots){
+    if(need<=0)break;
+    const take=Math.min(l.pts,need);
+    l.pts-=take; need-=take; got+=take;
+  }
+  S.lots=(S.lots||[]).filter(l=>l.pts>0);
+  return got;
+}
+// 加工を1本走らせる。0AP・1ターン1回まで
+function startMill(pid,auto=false){
+  const p=PRODUCTS.find(p=>p.id===pid);
+  if(!p||!hasMill())return false;
+  if((S.jobs||[]).length>=MILL_LINES)return false;
+  if(!auto&&(S.mill||0)>=1)return false;
+  const used=consumeStock(p.from,MILL_CAP);
+  if(!used)return false;
+  const out=Math.round(used*p.gain);
+  if(!S.jobs)S.jobs=[];
+  S.jobs.push({pid:p.id,pts:out,left:p.turns,used});
+  if(!auto)S.mill=(S.mill||0)+1;
+  log(`${p.e} ${auto?'傷む前に自動で':''}${p.name}の加工を始めた（原料${used}pt→${out}pt・${p.turns}ターン）。`);
+  return true;
+}
+// ---------- 人手（雇用） ----------
+// 作業小屋があれば雇える。1人で毎ターン2作業をこなすが、毎ターン賃金がかかる。
+// 賃金を払えなくなると辞めていく＝規模を広げすぎると人件費で潰れる
+const WORKER_MAX=3, WORKER_HIRE=200, WORKER_WAGE=25, WORKER_TASKS=2;
+function wageTotal(){return (S.workers||0)*WORKER_WAGE;}
+function hireWorker(){
+  if(VIEW)return;
+  if(!countTiles('hut')){log('❌ 人を雇うには作業小屋が必要。');render();return;}
+  if((S.workers||0)>=WORKER_MAX){log(`❌ 雇えるのは${WORKER_MAX}人まで。`);render();return;}
+  if(S.money<WORKER_HIRE){log(`❌ 支度金が足りない（${WORKER_HIRE}G）。`);render();return;}
+  S.money-=WORKER_HIRE; S.workers=(S.workers||0)+1;
+  log(`🧑‍🌾 人を雇った（${S.workers}人）。毎ターン${WORKER_TASKS}件の作業をこなす。賃金は計${wageTotal()}G/ターン。`);
+  save(); render();
+}
+function fireWorker(){
+  if(VIEW||!(S.workers>0))return;
+  S.workers--;
+  log(`👋 1人に辞めてもらった（${S.workers}人）。賃金は計${wageTotal()}G/ターン。`);
+  save(); render();
+}
+// 労働者の自動作業。優先順は 収穫 → 除草 → 収穫後の耕起。
+// プレイヤーの行動力と1ターン1回の収穫制限とは別枠で動く
+function runWorkers(){
+  if(!(S.workers>0)||S.autoWork===false)return;
+  let budget=S.workers*WORKER_TASKS, harvested=0, weeded=0, tilled=0;
+  const scan=pick=>{
+    const out=[];
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const tl=S.tiles[y][x];
+      if(tl.flood)continue;
+      if(pick(tl,x,y))out.push([x,y]);
+    }
+    return out;
+  };
+  // 熟した作物を収穫する（傷む前に取り込む）
+  for(const [x,y] of scan(tl=>{
+    if(!tl.crop)return false;
+    const c=CROPS.find(c=>c.id===tl.crop);
+    return c&&tl.g>=c.turns;
+  })){
+    if(budget<=0)break;
+    doHarvest(x,y,null,true); budget--; harvested++;
+  }
+  // 果樹の実も取る
+  for(const [x,y] of scan(tl=>tl.t==='orchard'&&tl.fruit)){
+    if(budget<=0)break;
+    harvestFruit(x,y); budget--; harvested++;
+  }
+  for(const [x,y] of scan(tl=>tl.crop&&tl.weed)){
+    if(budget<=0)break;
+    S.tiles[y][x].weed=false; S.tiles[y][x].weeded=true; budget--; weeded++;
+  }
+  for(const [x,y] of scan(tl=>(tl.t==='field'||tl.t==='paddy')&&!tl.crop&&tl.needsTilling)){
+    if(budget<=0)break;
+    const tl=S.tiles[y][x]; tl.needsTilling=false; tl.lastCrop=null; budget--; tilled++;
+  }
+  const done=[harvested?`収穫${harvested}枚`:'',weeded?`除草${weeded}枚`:'',tilled?`耕起${tilled}枚`:''].filter(s=>s).join('・');
+  if(done)log(`🧑‍🌾 雇った人が働いた（${done}）。`);
+}
+// 賃金の支払い。払えなければ辞めていく
+function payWages(){
+  if(!(S.workers>0))return;
+  const wage=wageTotal();
+  if(S.money>=wage){S.money-=wage;return;}
+  S.money=0; S.workers--;
+  log(`💸 賃金${wage}Gを払えず、1人が辞めた（残り${S.workers}人）。`);
+}
+// 傷みかけの在庫を勝手に加工へ回す。収穫が重なっても手が要らないようにする
+function autoMill(){
+  if(!hasMill()||S.autoMill===false)return;
+  while((S.jobs||[]).length<MILL_LINES){
+    const target=PRODUCTS.find(p=>(S.lots||[]).some(l=>p.from.includes(l.id)&&freshLeft(l)<=2));
+    if(!target||!startMill(target.id,true))break;
+  }
+}
+// 収穫物を在庫へ。容量オーバー分はその場で投げ売り（×0.7×相場）
+function addStock(id,pts){
+  if(!S.lots)S.lots=[];
+  const lot={id,pts,age:0};
+  S.lots.push(lot);
+  const over=stockTotal()-capacity();
+  if(over>0){
+    lot.pts-=over;
+    if(lot.pts<=0)S.lots=S.lots.filter(l=>l!==lot);
+    const m=0.7*(hasStand()?1.2:1)*price(id);
+    const g=Math.round(over*m);
+    S.money+=g;
+    log(`📦 倉庫がいっぱい！ あふれた${over}ptを投げ売り… +${g}G（×${m.toFixed(2)}）`);
+  }
+}
+// 売却見込み額（相場×まとめ売り×販売所）
+function estSell(){
+  const total=stockTotal(), by=stockMap();
+  let base=0;
+  for(const id in by)base+=by[id]*price(id);
+  return Math.round(base*bulkMult(total)*(hasStand()?1.2:1));
+}
+function unlockedCrops(){return CROPS.filter(c=>S.harvests>=c.unlock);}
+function log(msg){
+  S.log.unshift(`[T${S.turn}] ${msg}`);
+  if(S.log.length>60)S.log.pop();
+}
+function save(){if(VIEW)return;localStorage.setItem(SAVE,JSON.stringify(S));}
+
+// ---------- NPC農園の開発シミュレーション ----------
+// 他の農園も同じ荒地から始まり、毎ターン少しずつ開墾して作付けする。
+// 収穫スコアは別式で計算しているので、ここは「地図と作付けの見た目」を進める役
+function simNpcFarm(n,weather,turn){
+  if(!n.tiles)n.tiles=genMap();
+  const T=n.tiles, at=(x,y)=>T[y][x];
+  const pick=list=>list[Math.floor(Math.random()*list.length)];
+  const near=(x,y,type)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{
+    const nx=x+dx,ny=y+dy;
+    return nx>=0&&ny>=0&&nx<W&&ny<H&&T[ny][nx].t===type;
+  });
+  // 開墾工事の進捗（雨の日は進まない）
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=at(x,y);
+    if(tl.t!=='clearing')continue;
+    if(isWet(weather))continue;
+    tl.work=(tl.work||1)-1;
+    if(tl.work<=0){tl.t=near(x,y,'water')&&Math.random()<0.4?'paddy':'field';delete tl.work;}
+  }
+  // 作物の生育と収穫（熟したら少し置いて刈り取る）
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=at(x,y);
+    if(!tl.crop)continue;
+    const c=CROPS.find(c=>c.id===tl.crop);
+    if(!c){tl.crop=null;tl.g=0;continue;}
+    if(tl.g<c.turns){tl.g+=isWet(weather)?2:weather==='frost'?0:1;continue;}
+    tl.over=(tl.over||0)+1;
+    if(tl.over>=1+Math.floor(Math.random()*3)){tl.crop=null;tl.g=0;tl.over=0;}
+  }
+  // 開発の手を進める（腕のいい農園ほど手数が多い）
+  const hands=Math.random()<n.skill-0.55?2:1;
+  for(let k=0;k<hands;k++){
+    const empties=[],raws=[];
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const tl=at(x,y);
+      if((tl.t==='field'||tl.t==='paddy')&&!tl.crop)empties.push([x,y]);
+      else if(tl.t==='waste'||tl.t==='grass')raws.push([x,y]);
+    }
+    if(empties.length&&(Math.random()<0.7||!raws.length)){
+      const [x,y]=pick(empties), tl=at(x,y);
+      const seas=seasonOf(turn);
+      if(tl.t==='paddy'){
+        if(seas==='spring'){tl.crop='rice';tl.g=0;}
+      }else{
+        const avail=CROPS.filter(c=>!c.paddy&&c.unlock<=Math.floor(turn/2));
+        if(avail.length){
+          // 旬に間に合う作物を優先する（見た目に季節感が出る）
+          const shun=avail.filter(c=>c.good.includes(seasonOf(turn+c.turns)));
+          const c=pick(shun.length&&Math.random()<0.7?shun:avail);
+          tl.crop=c.id; tl.g=0; tl.over=0;
+        }
+      }
+    }else if(raws.length){
+      const [x,y]=pick(raws), tl=at(x,y);
+      tl.t='clearing'; tl.work=tl.t==='grass'?1:3; tl.crop=null; tl.g=0;
+    }
+  }
+}
+// 旧保存や作りかけの農園に、今のターン数に見合った開発状況を用意する
+function buildNpcHistory(n,turn){
+  n.tiles=genMap();
+  for(let t=1;t<=Math.min(turn,400);t++)simNpcFarm(n,'sun',t);
+}
+
+// ---------- 他の農園を見に行く ----------
+let VIEW=null; // 他人の農園を見ている間だけ {name} が入る
+const SNAP_KEYS=['farmName','turn','wood','stone','money','harvests','totalPts','seasonPts',
+  'lots','jobs','workers','prices','perCrop','seasonCrop','machines','tiles','weather','forecast','npcs'];
+function b64FromBytes(bytes){
+  let s='';
+  for(let i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function bytesFromB64(code){
+  const s=atob(code.replace(/-/g,'+').replace(/_/g,'/'));
+  const b=new Uint8Array(s.length);
+  for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
+  return b;
+}
+// 圧縮できる環境ではdeflateで縮める（'z'）。できなければ素のJSON（'j'）
+async function encodeFarm(){
+  const snap={};
+  SNAP_KEYS.forEach(k=>{if(S[k]!==undefined)snap[k]=S[k];});
+  const json=JSON.stringify(snap);
+  if(typeof CompressionStream!=='undefined'){
+    try{
+      const stream=new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const buf=await new Response(stream).arrayBuffer();
+      return 'z'+b64FromBytes(new Uint8Array(buf));
+    }catch(e){}
+  }
+  return 'j'+b64FromBytes(new TextEncoder().encode(json));
+}
+async function decodeFarm(code){
+  const body=code.slice(1);
+  if(code[0]==='z'){
+    const stream=new Blob([bytesFromB64(body)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    const buf=await new Response(stream).arrayBuffer();
+    return JSON.parse(new TextDecoder().decode(buf));
+  }
+  if(code[0]==='j')return JSON.parse(new TextDecoder().decode(bytesFromB64(body)));
+  throw new Error('unknown farm code');
+}
+function validateFarmSnapshot(data){
+  const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  const numeric=(record,keys)=>keys.every(key=>record[key]==null||Number.isFinite(record[key]));
+  const validTiles=tiles=>Array.isArray(tiles)&&tiles.length===H&&tiles.every(row=>
+    Array.isArray(row)&&row.length===W&&row.every(tile=>isRecord(tile)&&typeof tile.t==='string'&&Object.hasOwn(TER,tile.t)&&
+      numeric(tile,['g','work','flood','fover','dmg','frost','over','lastFruitYear'])&&
+      (tile.crop==null||CROPS.some(c=>c.id===tile.crop))&&
+      (tile.t!=='orchard'||TREES.some(t=>t.id===tile.tree))));
+  const validEntries=(entries,check)=>entries==null||Array.isArray(entries)&&entries.every(e=>isRecord(e)&&check(e));
+  if(!isRecord(data)||!Number.isSafeInteger(data.turn)||data.turn<1||!validTiles(data.tiles))throw new Error('invalid farm map');
+  const snap=Object.fromEntries(SNAP_KEYS.filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]]));
+  if((snap.farmName!=null&&typeof snap.farmName!=='string')||
+     !numeric(snap,['wood','stone','money','harvests','totalPts','seasonPts','workers'])||
+     ['weather','forecast'].some(key=>snap[key]!=null&&(typeof snap[key]!=='string'||!Object.hasOwn(WEATHER,snap[key])))||
+     ['prices','perCrop','seasonCrop'].some(key=>snap[key]!=null&&(!isRecord(snap[key])||!Object.values(snap[key]).every(Number.isFinite)))||
+     (snap.machines!=null&&!isRecord(snap.machines))||
+     !validEntries(snap.lots,l=>!!itemOf(l.id)&&Number.isFinite(l.pts)&&numeric(l,['age']))||
+     !validEntries(snap.jobs,j=>PRODUCTS.some(p=>p.id===j.pid)&&numeric(j,['left','pts']))||
+     !validEntries(snap.npcs,n=>typeof n.name==='string'&&numeric(n,['skill','season','money','total'])&&(n.tiles==null||validTiles(n.tiles)))){
+    throw new Error('invalid farm data');
+  }
+  return snap;
+}
+async function shareFarm(){
+  const name=(prompt('農園の名前（相手の画面に出る）',S.farmName||'わたしの農園')||'').trim();
+  if(!name)return;
+  S.farmName=name; save();
+  const code=await encodeFarm();
+  const address=new URL(location.href);
+  address.hash='farm='+code;
+  const url=address.href;
+  $('shareurl').value=url;
+  $('sharebar').style.display='flex';
+  $('shareurl').select();
+  try{await navigator.clipboard.writeText(url);log('🔗 農園のURLをコピーした。渡した相手が見に行ける。');}
+  catch(e){log('🔗 農園のURLを作った。上の欄をコピーして渡す。');}
+  render();
+}
+// ランキングに並んでいる農園を見に行く（相手の許可はいらない）
+function visitFarm(idx){
+  const list=farmList();
+  const target=list[idx];
+  if(!target)return;
+  if(target.me&&VIEW){location.hash='';location.reload();return;} // 自分の農園に戻る
+  if(target.me)return;
+  if(!VIEW)save(); // 自分の農園を確定させてから出かける
+  const others=list.filter((f,i)=>i!==idx).map(f=>({
+    name:f.name, skill:f.skill||1, season:f.season, money:f.money, total:f.total||0, tiles:f.tiles
+  }));
+  enterView({
+    farmName:target.name, turn:S.turn, money:target.money, wood:0, stone:0,
+    harvests:S.harvests, totalPts:target.total||0, seasonPts:target.season,
+    tiles:JSON.parse(JSON.stringify(target.tiles||genMap())),
+    weather:S.weather, forecast:S.forecast, machines:{}, lots:[],
+    prices:S.prices, perCrop:{}, seasonCrop:{}, npcs:others
+  });
+}
+// ランキングに出す農園一覧（先頭が自分＝閲覧中は見ている農園）
+function farmList(){
+  return [{name:VIEW?VIEW.name:(S.farmName||'あなたの農園'),season:S.seasonPts,money:S.money,
+           total:S.totalPts,tiles:S.tiles,me:true},
+          ...S.npcs.map(n=>({name:n.name,season:n.season,money:n.money,total:n.total,
+                             skill:n.skill,tiles:n.tiles}))];
+}
+// 受け取ったスナップショットを読み取り専用で表示する
+function enterView(snap){
+  VIEW={name:snap.farmName||'名もなき農園'};
+  tilePanelOpen=false;
+  tileFocusIndex=0;
+  S=snap;
+  S.sel=null; S.hv=0; S.cl=0; S.prep=0;
+  S.weather=S.weather||'sun'; S.forecast=S.forecast||'sun';
+  S.log=[`👀 ${VIEW.name}を見に来た。地図と作付けはそのまま見える。`,
+         '🏡 自分の農園はそのまま残っている。ランキングから他の農園へも移動できる。'];
+  normalizeState(SAVE); calcWater();
+  $('viewname').textContent=VIEW.name;
+  $('viewbar').style.display='flex';
+  document.title=`${VIEW.name}｜箱庭農園`;
+  render();
+}
+function addMigrationRoad(){
+  if(countTiles('road'))return;
+  const edges=[
+    Array.from({length:W},(_,x)=>[x,0]),Array.from({length:W},(_,x)=>[x,H-1]),
+    Array.from({length:H},(_,y)=>[0,y]),Array.from({length:H},(_,y)=>[W-1,y])
+  ];
+  const costly=tl=>tl.crop||['field','paddy','orchard','hut','store','stand','well','sprink'].includes(tl.t)?100:(tl.t==='water'||tl.canal)?20:['forest','rock'].includes(tl.t)?5:1;
+  const edge=edges.sort((a,b)=>a.reduce((n,[x,y])=>n+costly(S.tiles[y][x]),0)-b.reduce((n,[x,y])=>n+costly(S.tiles[y][x]),0))[0];
+  edge.forEach(([x,y])=>S.tiles[y][x]={t:'road',crop:null,g:0});
+  log('🛣 旧農園を引き継ぎ、開発の少ない外周に道路を新設した。');
+}
+function migrateLegacySprinkler(){
+  if(!S.machines.sprinkler||countTiles('sprink'))return;
+  let best=null,bestScore=-1;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(tl.t!=='waste'&&tl.t!=='grass')continue;
+    let score=0;
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+      const nx=x+dx,ny=y+dy;
+      if(nx>=0&&ny>=0&&nx<W&&ny<H&&['field','paddy'].includes(S.tiles[ny][nx].t))score++;
+    }
+    if(score>bestScore){best=[x,y];bestScore=score;}
+  }
+  if(best){S.tiles[best[1]][best[0]]={t:'sprink',crop:null,g:0};log('💦 旧型スプリンクラーを、農地に近い1マスへ移設した。');}
+  delete S.machines.sprinkler;
+}
+function normalizeState(sourceKey){
+  S.farmName=(S.farmName||'').trim()||'わたしの農園';
+  S.autoProgress=S.autoProgress!==false;
+  // 旧保存や、手動送りで繰り越された過大な待ち時間を補正する
+  const latestNextTurn=Date.now()+TURN_MS;
+  S.nextTurnAt=Number.isFinite(S.nextTurnAt)&&S.nextTurnAt>0?Math.min(S.nextTurnAt,latestNextTurn):latestNextTurn;
+  S.machines=S.machines||{};S.perCrop=S.perCrop||{};S.seasonCrop=S.seasonCrop||{};
+  // 旧保存の在庫（作物別の合計・さらに古い単一数値）を、収穫直後のロットとして引き継ぐ
+  S.lots=Array.isArray(S.lots)?S.lots.filter(l=>l&&l.id&&l.pts>0):[];
+  S.lots.forEach(l=>{l.age=l.age||0;});
+  if(S.stockBy&&typeof S.stockBy==='object'&&!S.lots.length){
+    for(const id in S.stockBy)if(S.stockBy[id]>0)S.lots.push({id,pts:S.stockBy[id],age:0});
+  }
+  delete S.stockBy;
+  if(typeof S.stock==='number'&&S.stock>0&&!stockTotal())S.lots.push({id:'carrot',pts:S.stock,age:0});
+  S.prices=S.prices||{};[...CROPS,...TREES,...PRODUCTS].forEach(i=>{if(S.prices[i.id]===undefined)S.prices[i.id]=1;});
+  S.hv=S.hv||0;S.cl=S.cl||0;S.prep=S.prep||0;S.log=Array.isArray(S.log)?S.log:[];
+  if(typeof S.hasSoldCrop!=='boolean')S.hasSoldCrop=S.log.some(l=>typeof l==='string'&&/^\[T\d+\] 💰 収穫物\d+ptを売却！/.test(l));
+  // 加工と人手（旧保存には無い）
+  S.jobs=Array.isArray(S.jobs)?S.jobs.filter(j=>j&&j.pid&&j.pts>0):[];
+  S.mill=S.mill||0; S.autoMill=S.autoMill!==false;
+  S.workers=Math.min(WORKER_MAX,S.workers||0); S.autoWork=S.autoWork!==false;
+  S.npcs=S.npcs||newNpcs();
+  // 旧保存のNPCは地図を持っていない。今のターン数まで開発を早送りして作る
+  S.npcs.forEach(n=>{if(!n.tiles)buildNpcHistory(n,S.turn);});
+  // 旧保存の水路マス（地形t:'canal'）は「草地＋水路フラグ」に移行する。土地はそのまま使える
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(tl.t==='canal'){tl.t='grass';tl.canal=true;}
+  }
+  // 旧保存には年次結実の記録がない。同じ旬で二度実らないよう現在年を補う
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(tl.t!=='orchard'||tl.lastFruitYear!==undefined)continue;
+    const t=TREES.find(t=>t.id===tl.tree);
+    tl.lastFruitYear=tl.grown&&(tl.fruit||t.good.includes(seasonOf(S.turn)))?yearOf(S.turn):null;
+  }
+  if(sourceKey!==SAVE){migrateLegacySprinkler();addMigrationRoad();}
+  const apLimit=maxAP();
+  S.ap=Number.isFinite(S.ap)?Math.max(0,Math.min(S.ap,apLimit)):apLimit;
+}
+function load(){
+  let sourceKey=SAVE,d=localStorage.getItem(SAVE);
+  // 現行保存がなければ、旧世代のうち最も進んだ農園を引き継ぐ
+  if(!d){
+    const legacy=[];
+    for(let v=1;v<=10;v++){
+      const key=`hakoniwa-farm-v${v}`,raw=localStorage.getItem(key);
+      if(!raw)continue;
+      try{const state=JSON.parse(raw);legacy.push({key,raw,turn:state.turn||0,v});}catch(e){}
+    }
+    legacy.sort((a,b)=>b.turn-a.turn||b.v-a.v);
+    if(legacy.length){sourceKey=legacy[0].key;d=legacy[0].raw;}
+  }
+  if(!d)return false;
+  try{
+    S=JSON.parse(d);
+    const storedDeadline=S.nextTurnAt, missingSaleState=typeof S.hasSoldCrop!=='boolean';
+    normalizeState(sourceKey);calcWater();
+    if(sourceKey!==SAVE)log(`💾 ${sourceKey}の第${S.turn}ターンから引き継いだ。`);
+    if(sourceKey!==SAVE||S.nextTurnAt!==storedDeadline||missingSaleState)save();
+    return true;
+  }catch(e){return false;}
+}
+function spend(ap){S.ap-=ap;}
+
+// 上下左右でつながったタイルを取得。機械の一括作業範囲に使う
+function connectedTiles(x,y,predicate){
+  const out=[],seen=new Set(),q=[[x,y]];
+  while(q.length){
+    const [cx,cy]=q.shift(),key=cx+','+cy;
+    if(seen.has(key)||cx<0||cy<0||cx>=W||cy>=H)continue;
+    seen.add(key);
+    if(!predicate(S.tiles[cy][cx],cx,cy))continue;
+    out.push([cx,cy]);
+    q.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+  }
+  return out;
+}
+function harvestGroup(x,y,cropId){
+  const c=CROPS.find(c=>c.id===cropId);
+  if(!S.machines.combine)return [[x,y]];
+  return connectedTiles(x,y,tl=>tl.crop===cropId&&tl.g>=c.turns);
+}
+function fertilizerGroup(x,y,cropId){
+  if(!S.machines.tractor)return [[x,y]];
+  const c=CROPS.find(c=>c.id===cropId);
+  return connectedTiles(x,y,tl=>tl.crop===cropId&&!tl.fert&&tl.g<c.turns);
+}
+function weedGroup(x,y,cropId){
+  if(!S.machines.tractor)return [[x,y]];
+  return connectedTiles(x,y,tl=>tl.crop===cropId&&tl.weed===true);
+}
+function tillingGroup(x,y,lastCrop){
+  if(!S.machines.tiller)return [[x,y]];
+  const type=S.tiles[y][x].t;
+  return connectedTiles(x,y,tl=>tl.t===type&&tl.needsTilling===true&&!tl.crop&&!tl.flood&&(tl.lastCrop??null)===(lastCrop??null));
+}
+
+// ---------- アクション定義 ----------
+// 各アクション: {label, ap, ok(条件), run}
+function tileActions(x,y){
+  const tl=S.tiles[y][x], acts=[];
+  // 浸水中は水が引くまで手が出せない
+  if(tl.flood)return [{label:`🌊 浸水中（水が引くまであと${tl.flood}ターン）`,ap:0,
+    ok:()=>false,ng:'水が引くまで作業できない'}];
+  if(tl.t==='waste'||tl.t==='grass'){
+    // 開墾期間：草地1ターン・荒地3ターン（耕運機で半分・切り上げ）。雨の日は進まない
+    // 耕運機があると0APになるが、1ターン2マスまで
+    let dur=(tl.t==='waste')?3:1;
+    if(S.machines.tiller)dur=Math.ceil(dur/2);
+    const label=S.machines.tiller
+      ?`🔨 開墾する（0AP・完成まで${dur}ターン・このターンあと${Math.max(0,2-(S.cl||0))}マス）`
+      :`🔨 開墾する（1AP・完成まで${dur}ターン）`;
+    acts.push({label,ap:S.machines.tiller?0:1,
+      ok:()=>!S.machines.tiller||(S.cl||0)<2,ng:'耕運機での開墾は1ターン2マスまで',
+      run:()=>{if(S.machines.tiller)S.cl=(S.cl||0)+1;tl.t='clearing';tl.work=dur;log(`🚧 (${x},${y})の開墾を始めた（あと${dur}ターン）。`);}});
+    acts.push({label:'⛲ 井戸を掘る（1AP＋石材4）周囲2マスを灌漑',ap:1,
+      ok:()=>S.stone>=4,ng:'石材が足りない（4個）',
+      run:()=>{S.stone-=4;tl.t='well';calcWater();log(`⛲ (${x},${y})に井戸を掘った。周囲2マスが灌漑された。`);}});
+    acts.push({label:'💦 スプリンクラー設置（0AP＋400G）周囲2マスを灌漑・霜による減収を防ぐ',ap:0,
+      ok:()=>S.money>=400,ng:'資金が足りない（400G）',
+      run:()=>{S.money-=400;tl.t='sprink';calcWater();log(`💦 (${x},${y})にスプリンクラーを設置した。金の力で即灌漑。`);}});
+    acts.push({label:'🛖 作業小屋を建てる（1AP＋木材8・石材4）行動力+1（1棟まで）',ap:1,
+      ok:()=>S.wood>=8&&S.stone>=4&&countTiles('hut')<1,ng:'資材不足（木材8・石材4）またはすでに建っている',
+      run:()=>{S.wood-=8;S.stone-=4;tl.t='hut';log('🛖 作業小屋を建てた。次ターンから行動力+1。');}});
+    // 道路沿い限定の建物
+    if(nearRoad(x,y)){
+      acts.push({label:'🏠 倉庫を建てる（1AP＋300G・木材10）在庫容量+80pt',ap:1,
+        ok:()=>S.money>=300&&S.wood>=10&&countTiles('store')<3,ng:'資金300G・木材10が必要（上限3棟）',
+        run:()=>{S.money-=300;S.wood-=10;tl.t='store';log(`🏠 倉庫を建てた。在庫容量${capacity()}pt。まとめ売りで儲けよう。`);}});
+      acts.push({label:'� 加工場を建てる（1AP＋600G・木材12）収穫物を加工品にできる',ap:1,
+        ok:()=>S.money>=600&&S.wood>=12&&countTiles('mill')<1,ng:'資金600G・木材12が必要（1棟まで）',
+        run:()=>{S.money-=600;S.wood-=12;tl.t='mill';log('🏭 加工場を建てた。傷む前に加工へ回せる（投入は0AP・自動投入つき）。');}});
+      acts.push({label:'�🏪 販売所を建てる（1AP＋500G・木材8）売却0AP＆単価×1.2',ap:1,
+        ok:()=>S.money>=500&&S.wood>=8&&countTiles('stand')<1,ng:'資金500G・木材8が必要（1軒まで）',
+        run:()=>{S.money-=500;S.wood-=8;tl.t='stand';log('🏪 販売所を開いた。売却が0APになり単価×1.2。');}});
+    }
+  }
+  // 水路：地形を潰さず上に重ねる（土地はそのまま使える）。川・池か水源につながった水路の隣にだけ引ける
+  if(['waste','grass','clearing','field','paddy','orchard'].includes(tl.t)&&!tl.canal){
+    acts.push({label:'〰 水路を引く（1AP＋石材1）土地はそのまま使える',ap:1,
+      ok:()=>S.stone>=1&&nearWater(x,y),
+      ng:S.stone<1?'石材が足りない':'川・池か、水源につながった水路の隣にしか引けない',
+      run:()=>{S.stone--;tl.canal=true;calcWater();log(`〰 (${x},${y})に水路を引いた。土地はそのまま使える。`);}});
+  }
+  if(tl.t==='woods')acts.push({label:'🪓 伐採する（1AP）木材+2',ap:1,
+    run:()=>{S.wood+=2;tl.t='grass';log(`林を伐採した。木材+2（計${S.wood}）`);}});
+  if(tl.t==='forest')acts.push({label:'🪓 伐採する（1AP）木材+4',ap:1,
+    run:()=>{S.wood+=4;tl.t='woods';log(`森を伐採した。木材+4（計${S.wood}）`);}});
+  if(tl.t==='rock')acts.push({label:'⛏ 採石する（1AP）石材+4',ap:1,
+    run:()=>{S.stone+=4;tl.t='waste';log(`岩場で採石した。石材+4（計${S.stone}）`);}});
+  if((tl.t==='field'||tl.t==='paddy')&&!tl.crop&&tl.needsTilling){
+    const group=tillingGroup(x,y,tl.lastCrop),batch=S.machines.tiller&&group.length>1;
+    const ap=S.machines.tiller?0:1;
+    const previous=itemOf(tl.lastCrop);
+    const area=previous?`前作${previous.e}の隣接区画`:'隣接区画';
+    acts.push({label:batch?`⛏ ${area} ${group.length}枚を一括耕起（0AP）`:`⛏ 土を耕す（${ap}AP）`,ap,
+      ok:()=>!S.machines.tiller||(S.prep||0)<1,ng:'耕運機で土を耕せるのは1ターン1区画群まで',
+      run:()=>{
+        if(S.machines.tiller)S.prep=(S.prep||0)+1;
+        group.forEach(([gx,gy])=>{const f=S.tiles[gy][gx];f.needsTilling=false;f.lastCrop=null;});
+        log(batch?`⛏ ${group.length}枚を一括耕起した。次の作付けができる。`:'⛏ 土を耕した。次の作付けができる。');
+      }});
+  }
+  if(tl.t==='field'&&!tl.crop&&!tl.needsTilling){
+    if(watered.has(x+','+y)||nearWater(x,y))acts.push({label:'💧 水田にする（1AP）米が作れる',ap:1,
+      run:()=>{tl.t='paddy';log(`(${x},${y})を水田にした。`);}});
+    for(const c of unlockedCrops().filter(c=>!c.paddy)){
+      const mk=harvestMark(c,x,y);
+      acts.push({label:`${c.e} ${c.name}を植える（1AP・${c.turns}ターン）${mk.label}`,ap:1,
+        run:()=>{tl.crop=c.id;tl.g=0;tl.weed=false;tl.weeded=false;log(`${c.e} ${c.name}を植えた。収穫は${mk.se}${mk.sn}頃。${mk.good?'旬の収穫が狙える。':mk.bad?'収穫が苦手な時期になりそう…':''}`);}});
+    }
+    // 果樹（苗木＝安いが成木まで3年前後、成木＝高いが2年）
+    for(const t of unlockedTrees()){
+      acts.push({label:`${t.e} ${t.name}の苗木を植える（1AP＋${t.cost}G・成木まで${t.mature}ターン≒${(t.mature/40).toFixed(1)}年）`,ap:1,
+        ok:()=>S.money>=t.cost,ng:`資金が足りない（${t.cost}G）`,
+        run:()=>{S.money-=t.cost;S.tiles[y][x]={t:'orchard',tree:t.id,g:0,grown:false,fruit:false,fover:0,lastFruitYear:null,canal:tl.canal};log(`${t.e} ${t.name}の苗木を植えた。成木まで${t.mature}ターン、その後は旬に年1回実る。`);}});
+      acts.push({label:`${t.e} ${t.name}の成木を買って植える（1AP＋${t.adult}G・成木まで80ターン=2年）`,ap:1,
+        ok:()=>S.money>=t.adult,ng:`資金が足りない（${t.adult}G）`,
+        run:()=>{S.money-=t.adult;S.tiles[y][x]={t:'orchard',tree:t.id,g:t.mature-80,grown:false,fruit:false,fover:0,lastFruitYear:null,canal:tl.canal};log(`${t.e} ${t.name}の成木を植えた。あと2年（80ターン）育てると成木になり、その後は旬に年1回実る。`);}});
+    }
+  }
+  if(tl.t==='orchard'){
+    const t=TREES.find(t=>t.id===tl.tree);
+    if(tl.fruit)acts.push({label:`🧺 ${t.e} ${t.name}を収穫する（0AP・1ターン1回）`,ap:0,
+      ok:()=>S.hv<1,ng:'このターンはもう収穫した',
+      run:()=>{S.hv++;harvestFruit(x,y);}});
+    acts.push({label:'🪓 木を伐る（1AP）木材+3・果樹を失う',ap:1,
+      run:()=>{S.wood+=3;S.tiles[y][x]={t:'field',crop:null,g:0,canal:tl.canal};log(`🪓 ${t.e} ${t.name}の木を伐った。木材+3。跡地は農地に戻った。`);}});
+  }
+  if(tl.t==='paddy'&&!tl.crop&&!tl.needsTilling){
+    const rice=CROPS.find(c=>c.id==='rice');
+    const rmk=harvestMark(rice,x,y),now=seasonOf(S.turn),canPlant=rice.plant.includes(now);
+    if(S.harvests<rice.unlock){
+      acts.push({label:`🌾 米（累計収穫${rice.unlock}回で解禁）`,ap:0,ok:()=>false,ng:''});
+    }else if(!canPlant){
+      acts.push({label:`🌾 米の田植えは春のみ（今は${SEASONS[now].e}${SEASONS[now].name}）`,ap:0,ok:()=>false,ng:'春になるまで田植えできない'});
+    }else{
+      acts.push({label:`🌾 米を植える（1AP・${rice.turns}ターン）${rmk.label}`,ap:1,
+        run:()=>{tl.crop='rice';tl.g=0;tl.weed=false;tl.weeded=false;log(`🌾 米を植えた。収穫は${rmk.se}${rmk.sn}頃。`);}});
+    }
+  }
+  if(tl.crop){
+    const c=CROPS.find(c=>c.id===tl.crop);
+    if(tl.g>=c.turns){
+      const group=harvestGroup(x,y,c.id);
+      const batch=S.machines.combine&&group.length>1;
+      acts.push({label:batch?`🚜 隣接する${c.e}${c.name} ${group.length}枚を一括収穫（0AP）`:'🧺 収穫する（0AP・1ターン1回）',ap:0,
+        ok:()=>S.hv<1,ng:'このターンはもう収穫した',
+        run:()=>{S.hv++;batchHarvest(group,c);}});
+    }
+    if(tl.weed){
+      const group=weedGroup(x,y,c.id),batch=S.machines.tractor&&group.length>1;
+      acts.push({label:batch?`🚛 隣接する${c.e}${c.name} ${group.length}枚を一括除草（1AP）`:'🌿 雑草を取る（1AP）',ap:1,
+        run:()=>{
+          group.forEach(([gx,gy])=>{S.tiles[gy][gx].weed=false;S.tiles[gy][gx].weeded=true;});
+          log(batch?`🚛 ${c.e} ${c.name}${group.length}枚を一括除草した。`:`🌿 ${c.e} ${c.name}の雑草を取った。`);
+        }});
+    }
+    if(tl.g<c.turns&&!tl.fert){
+      const group=fertilizerGroup(x,y,c.id),cost=group.length*10;
+      const batch=S.machines.tractor&&group.length>1;
+      acts.push({label:batch?`🚛 隣接する${c.e}${c.name} ${group.length}枚へ一括施肥（1AP＋${cost}G）`:'🧪 肥料を撒く（1AP＋10G）収量+30%',ap:1,
+        ok:()=>S.money>=cost,ng:`資金が足りない（${cost}G）`,
+        run:()=>{
+          S.money-=cost;
+          group.forEach(([gx,gy])=>S.tiles[gy][gx].fert=true);
+          log(batch?`🚛 ${c.e} ${c.name}${group.length}枚へ一括施肥した。収量+30%。`:`🧪 ${c.e} ${c.name}に肥料を撒いた。収量+30%。`);
+        }});
+    }
+  }
+  return acts;
+}
+
+function cropGrowth(c,season,weather,irrigated,weed){
+  let growth=1;
+  if(weather===null)growth=1.35; // 予報がまだないターンの平均
+  else if(isWet(weather))growth=2;
+  else if(weather==='drought'&&!c.dry&&!irrigated)growth=0;
+  else if(weather==='frost'&&!c.good.includes('winter'))growth=0;
+  if(growth===0)return 0;
+  return Math.max(0,growth+(c.good.includes(season)?1:0)-(weed?1:0));
+}
+function weedsStart(c,g){return g>=Math.ceil(c.turns/2)&&g<c.turns;}
+function estimateCropTurns(c,x,y,tile){
+  const irrigated=isIrrigated(x,y);
+  const weather=[S.weather,S.forecast];
+  let g=Math.max(0,tile?.g??0),weed=!!tile?.weed,turns=0;
+  while(g<c.turns&&turns<120){
+    g+=cropGrowth(c,seasonOf(S.turn+turns),weather[turns]??null,irrigated,weed);
+    if(!tile?.weeded&&!weed&&weedsStart(c,g))weed=true;
+    turns++;
+  }
+  return turns;
+}
+// 旬×1.3/苦手×0.7は収穫する時点の季節で決まる
+function harvestMark(c,x,y){
+  const hs=seasonOf(S.turn+estimateCropTurns(c,x,y)),sd=SEASONS[hs];
+  const good=c.good.includes(hs), bad=c.bad.includes(hs);
+  return {se:sd.e, sn:sd.name, good, bad,
+    label:good?`→収穫${sd.e}★旬`:bad?`→収穫${sd.e}⚠苦手`:`→収穫${sd.e}頃`};
+}
+
+// 隣接効果：同じ作物-10%/枚（最大-30%）、違う作物+5%/枚（最大+15%）、豆の隣+15%
+function adjEffect(x,y,cropId){
+  let same=0,diff=0,bean=false;
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=x+dx,ny=y+dy;
+    if(nx<0||ny<0||nx>=W||ny>=H)continue;
+    const n=S.tiles[ny][nx];
+    if(!n.crop)continue;
+    if(n.crop===cropId)same++;
+    else{diff++;if(n.crop==='beans')bean=true;}
+  }
+  const mod=Math.max(-0.30,-0.10*same)+Math.min(0.15,0.05*diff)+(bean?0.15:0);
+  return {same,diff,bean,mod};
+}
+
+// 一括収穫。収穫前の隣接状態を保存して、順番によって収量が変わらないようにする
+function batchHarvest(group,c){
+  if(group.length===1){doHarvest(group[0][0],group[0][1]);return;}
+  const snapshots=group.map(([x,y])=>({x,y,adj:adjEffect(x,y,c.id)}));
+  let total=0;
+  snapshots.forEach(s=>{total+=doHarvest(s.x,s.y,s.adj,true);});
+  log(`🚜 ${c.e} ${c.name}を${group.length}枚一括収穫！ 合計+${total}pt`);
+}
+
+function doHarvest(x,y,adjOverride=null,quiet=false){
+  const tl=S.tiles[y][x], c=CROPS.find(c=>c.id===tl.crop);
+  let pts=c.yield;
+  const irr=!c.dry&&isIrrigated(x,y); // 乾燥作物は灌漑ボーナスなし
+  if(irr)pts*=1.5;
+  if(tl.fert)pts*=1.3;
+  if(tl.weed)pts*=0.75;                 // 雑草を放置すると収量-25%
+  if(tl.dmg)pts*=(1-0.15*tl.dmg);     // 日照りの傷み -15%/回（最大3回）
+  if(tl.frost)pts*=(1-FROST_LOSS*tl.frost); // 霜の傷み -20%/回（最大3回）
+  // 熟れすぎ（熟して2ターンは新鮮。以降-10%/ターン、最大-60%）
+  const overP=Math.min(0.6,Math.max(0,(tl.over||0)-2)*0.10);
+  if(overP)pts*=(1-overP);
+  // 季節（旬×1.3・苦手×0.7）
+  const seas=seasonOf(S.turn);
+  const inSeason=c.good.includes(seas), offSeason=c.bad.includes(seas);
+  if(inSeason)pts*=1.3; else if(offSeason)pts*=0.7;
+  // 隣接効果（一括収穫では全タイルとも収穫前の状態で計算）
+  const adj=adjOverride||adjEffect(x,y,c.id);
+  pts*=(1+adj.mod);
+  if(S.machines.breeding)pts*=1.25;
+  pts=Math.round(pts);
+  S.harvests++;
+  S.totalPts+=pts; S.seasonPts+=pts;
+  S.perCrop[c.id]=(S.perCrop[c.id]||0)+pts;
+  S.seasonCrop[c.id]=(S.seasonCrop[c.id]||0)+pts;
+  addStock(c.id,pts);
+  const notes=[irr?'灌漑×1.5':'',tl.fert?'肥料×1.3':'',tl.weed?'雑草-25%':'',
+    inSeason?'旬×1.3':'',offSeason?'苦手な季節×0.7':'',
+    adj.same?`単作-${adj.same*10}%`:'',adj.diff?`混植+${Math.min(15,adj.diff*5)}%`:'',adj.bean?'豆の隣+15%':'',
+    tl.dmg?`日照りの傷み-${tl.dmg*15}%`:'',tl.frost?`霜の傷み-${Math.round(tl.frost*FROST_LOSS*100)}%`:'',
+    overP?`熟れすぎ-${Math.round(overP*100)}%`:''].filter(s=>s).join('・');
+  // 収穫後は前作を記録して土づくり待ちにする
+  tl.lastCrop=c.id; tl.needsTilling=true;
+  tl.crop=null; tl.g=0; tl.fert=false; tl.dmg=0; tl.frost=0; tl.over=0; tl.weed=false; tl.weeded=false;
+  if(!quiet)log(`🧺 ${c.e} ${c.name}を収穫！ +${pts}pt${notes?`（${notes}）`:''}`);
+  notifyUnlock();
+  return pts;
+}
+function notifyUnlock(){
+  const just=[...CROPS,...TREES].find(i=>i.unlock===S.harvests);
+  if(just)log(`✨ 累計${S.harvests}回収穫！ ${just.e} ${just.name}が作れるようになった。`);
+}
+
+// 果実の収穫。木は残り、次に実るのは翌年の旬
+function harvestFruit(x,y){
+  const tl=S.tiles[y][x], t=TREES.find(t=>t.id===tl.tree);
+  let pts=t.yield;
+  const seas=seasonOf(S.turn);
+  const inSeason=t.good.includes(seas);
+  if(inSeason)pts*=1.3;
+  const irr=isIrrigated(x,y);
+  let irrNote='';
+  if(t.dryLover){
+    if(irr){pts*=0.8;irrNote='灌漑地は苦手×0.8';}
+    else{pts*=1.3;irrNote='乾いた土×1.3';}
+  }else if(irr){pts*=1.5;irrNote='灌漑×1.5';}
+  if(S.machines.breeding)pts*=1.25;
+  pts=Math.round(pts);
+  S.harvests++;
+  S.totalPts+=pts; S.seasonPts+=pts;
+  S.perCrop[t.id]=(S.perCrop[t.id]||0)+pts;
+  S.seasonCrop[t.id]=(S.seasonCrop[t.id]||0)+pts;
+  addStock(t.id,pts);
+  tl.fruit=false; tl.fover=0;
+  const notes=[inSeason?'旬×1.3':'',irrNote].filter(s=>s).join('・');
+  log(`🧺 ${t.e} ${t.name}を収穫！ +${pts}pt${notes?`（${notes}）`:''}。次は来年の旬。`);
+  notifyUnlock();
+}
+
+function execAction(x,y,act){
+  if(VIEW)return;
+  if(act.ok&&!act.ok()){log(`❌ ${act.ng}`);render();return;}
+  if(S.ap<act.ap){log('❌ 行動力が足りない。ターン終了しよう。');render();return;}
+  spend(act.ap);
+  act.run();
+  save(); render();
+}
+
+// ---------- ターン進行 ----------
+// auto=true は実時間による自動更新（留守のあいだのまとめ処理を含む）
+// quiet=true は描画と保存を呼び出し側に任せる（まとめ処理で使う）
+function endTurn(auto=false,quiet=false){
+  if(VIEW)return;
+  const wx=S.weather;
+  // 開墾工事の進捗（雨の日はぬかるんで進まない）
+  // 浸水は少しずつ引く。引いたあとは泥をかぶった土（土づくり待ち）が残る
+  let dried=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(!tl.flood)continue;
+    tl.flood--;
+    if(tl.flood<=0){
+      delete tl.flood; dried++;
+      if(tl.t==='field'||tl.t==='paddy')tl.needsTilling=true;
+    }
+  }
+  if(dried)log(`🌤 浸水した${dried}マスの水が引いた。耕せば作付けできる。`);
+  let cleared=0,paused=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(tl.t!=='clearing')continue;
+    if(isWet(wx)||tl.flood){paused++;continue;}
+    tl.work--;
+    if(tl.work<=0){tl.t='field';delete tl.work;cleared++;}
+  }
+  if(cleared)log(`🔨 開墾が完了した（${cleared}枚）。植え付けできる。`);
+  if(paused)log(`${isWet(wx)?'🌧':'🌊'} ぬかるみで開墾作業は進まなかった（${paused}枚）。`);
+  // 作物成長（雨+2、晴れ+1、日照りは水がある畑と乾燥作物のみ+1、霜は止まる）
+  let hurt=0,withered=0,newWeeds=0,frosted=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(!tl.crop)continue;
+    const c=CROPS.find(c=>c.id===tl.crop);
+    if(tl.g>=c.turns){
+      // 収穫を待っている作物も霜にやられる（畑に置いたままは危ない）
+      if(wx==='frost'&&!c.good.includes('winter')&&!frostGuarded(x,y)){
+        tl.frost=Math.min(FROST_MAX,(tl.frost||0)+1);frosted++;
+      }
+      // 熟したまま放置→熟れすぎが進み、9ターンで枯れる
+      tl.over=(tl.over||0)+1;
+      if(tl.over>=9){
+        tl.lastCrop=c.id;tl.needsTilling=true;
+        tl.crop=null;tl.g=0;tl.over=0;tl.fert=false;tl.dmg=0;tl.frost=0;tl.weed=false;tl.weeded=false;withered++;
+      }
+      continue;
+    }
+    const irrigated=isIrrigated(x,y);
+    const coldProof=c.good.includes('winter'); // 冬が旬の作物は霜に強い
+    const inc=cropGrowth(c,seasonOf(S.turn),wx,irrigated,tl.weed);
+    if(wx==='drought'&&!irrigated&&!c.dry){tl.dmg=Math.min(3,(tl.dmg||0)+1);hurt++;}
+    // 霜害：冬が旬の作物とスプリンクラー範囲は無傷。それ以外は収量が落ちる
+    if(wx==='frost'&&!coldProof&&!frostGuarded(x,y)){
+      tl.frost=Math.min(FROST_MAX,(tl.frost||0)+1);frosted++;
+    }
+    tl.g=Math.min(c.turns,tl.g+inc);
+    // 1作につき中盤で一度だけ雑草が出る
+    if(!tl.weeded&&!tl.weed&&weedsStart(c,tl.g)){tl.weed=true;newWeeds++;}
+  }
+  if(newWeeds)log(`🌿 雑草が生えた畑が${newWeeds}枚。放置すると生育が遅れ、収量-25%。`);
+  // 果樹の成長・年1回の結実・落果（木は天気に強く、毎ターン+1育つ）
+  let matured=0,dropped=0;
+  const nextTurn=S.turn+1,fruitYear=yearOf(nextTurn),fruitSeason=seasonOf(nextTurn);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(tl.t!=='orchard')continue;
+    const t=TREES.find(t=>t.id===tl.tree),hadFruit=tl.fruit;
+    if(!tl.grown){
+      tl.g++;
+      if(tl.g>=t.mature){
+        tl.grown=true;tl.g=0;matured++;
+        log(`${t.e} ${t.name}の木が育った！ これから旬に年1回実る。`);
+      }
+    }
+    if(hadFruit){
+      tl.fover++;
+      if(tl.fover>=4){tl.fruit=false;tl.fover=0;dropped++;}
+    }else if(tl.grown&&t.good.includes(fruitSeason)&&tl.lastFruitYear!==fruitYear){
+      tl.fruit=true;tl.fover=0;tl.lastFruitYear=fruitYear;
+    }
+  }
+  if(dropped)log(`🍂 収穫しないまま実が落ちてしまった（${dropped}本）。次に実るのは翌年の旬。`);
+  runWorkers(); // 雇った人が収穫・除草・耕起をこなす
+  payWages();   // 賃金の支払い（払えないと辞める）
+  // 加工の進行。終わった分は完成品として在庫へ戻る（手を動かす必要はない）
+  if(S.jobs&&S.jobs.length){
+    S.jobs.forEach(j=>j.left--);
+    const done=S.jobs.filter(j=>j.left<=0);
+    S.jobs=S.jobs.filter(j=>j.left>0);
+    done.forEach(j=>{
+      const p=PRODUCTS.find(p=>p.id===j.pid);
+      addStock(j.pid,j.pts);
+      log(`${p.e} ${p.name}ができた（+${j.pts}pt・日持ち${p.shelf}ターン）。`);
+    });
+  }
+  autoMill(); // 傷みかけの在庫を自動で加工へ回す
+  // 在庫の鮮度。日持ちを過ぎたロットは毎ターン傷んで減る（倉庫があると遅くなる）
+  if(S.lots&&S.lots.length){
+    const rate=spoilRate();
+    const lost={};
+    S.lots.forEach(l=>{
+      l.age++;
+      if(freshLeft(l)>0)return;
+      const dec=Math.max(1,Math.round(l.pts*rate));
+      const real=Math.min(l.pts,dec);
+      l.pts-=real;
+      lost[l.id]=(lost[l.id]||0)+real;
+    });
+    S.lots=S.lots.filter(l=>l.pts>0);
+    const ids=Object.keys(lost);
+    if(ids.length){
+      const detail=ids.map(id=>`${itemOf(id).e}${lost[id]}pt`).join('・');
+      const sum=ids.reduce((a,id)=>a+lost[id],0);
+      log(`🦠 在庫が傷んだ（-${sum}pt：${detail}）。早めに売るか倉庫を増やそう。`);
+    }
+  }
+  // 相場はゆっくり100%へ戻る＋小さな揺らぎ（前ターン値は矢印表示用に保存）
+  S.pp={...S.prices};
+  for(const id in S.prices){
+    S.prices[id]=Math.max(0.5,Math.min(1.6,S.prices[id]+(1-S.prices[id])*0.02+(Math.random()-0.5)*0.02));
+  }
+  // 相場履歴（推移グラフ用・直近40ターン）
+  if(!S.ph)S.ph=[];
+  S.ph.push({t:S.turn,p:{...S.prices}});
+  if(S.ph.length>40)S.ph.shift();
+  if(withered)log(`💀 収穫しないまま枯れた作物が${withered}枚…もったいない。`);
+  if(wx==='rain')log('🌧 雨で作物がよく育った（生育+2）');
+  if(wx==='drought')log(`🔥 日照り！${hurt?` 灌漑なしの畑${hurt}枚が傷んだ（収量-15%/回）`:' 水の備えは万全だった。'}`);
+  if(wx==='typhoon'){
+    log('🌀 台風が来た！ 雨で作物は育つが、川沿いは水が上がる。');
+    floodRiverside();
+  }
+  if(wx==='frost'){
+    log(frosted
+      ?`🧊 霜が降りた！ ${frosted}枚が傷んだ（収量-${FROST_LOSS*100}%/回・最大-${FROST_LOSS*FROST_MAX*100}%）。生育も止まった。`
+      :'🧊 霜が降りた。冬が旬の作物とスプリンクラーの範囲では減収を防いだ。');
+  }
+  // NPC農園の今期収穫を進める（天気の影響も受ける）
+  const wmul=wx==='rain'?1.15:wx==='drought'?0.7:wx==='typhoon'?0.75:wx==='frost'?0.8:1;
+  for(const n of S.npcs)simNpcFarm(n,wx,S.turn);
+  for(const n of S.npcs){
+    const gain=Math.round(n.skill*(2+S.turn*0.4)*(0.7+Math.random()*0.6)*wmul);
+    n.season+=gain; n.total+=gain;
+  }
+  const assess=(S.turn%SEASON===0);
+  S.hv=0; S.cl=0; S.prep=0; S.mill=0; // 収穫・開墾・収穫後耕起・加工投入の回数リセット
+  // 天気を進める（予報は翌ターンの季節基準）
+  S.weather=S.forecast;
+  S.turn++;
+  S.forecast=rollWeather(seasonOf(S.turn+1));
+  S.ap=maxAP();
+  log(`── 第${S.turn}ターン開始（行動力${S.ap}）天気:${WEATHER[S.weather].e}${WEATHER[S.weather].name} ──`);
+  // 季節の変わり目
+  if((S.turn-1)%SEASON===0&&S.turn>1){
+    const seas=seasonOf(S.turn), sd=SEASONS[seas];
+    const shun=CROPS.filter(c=>c.good.includes(seas)).map(c=>c.e+c.name).join('・');
+    log(`${sd.e} ${sd.name}になった。旬の作物：${shun}`);
+  }
+  if(assess)assessment();
+  // 自動更新はズレを溜めないよう1時間ぶんずつ足す。手動送りは押した時点から1時間
+  if(auto)S.nextTurnAt+=TURN_MS; else S.nextTurnAt=Date.now()+TURN_MS;
+  if(quiet)return;
+  save(); render();
+}
+
+// ---------- 実時間によるターン更新 ----------
+function toggleAutoProgress(){
+  if(VIEW||!S)return;
+  S.autoProgress=!S.autoProgress;
+  if(S.autoProgress){
+    S.nextTurnAt=Date.now()+TURN_MS;
+    log('🕒 自動進行をオンにした。1時間後から自動で進む。');
+  }else{
+    log('🕒 自動進行をオフにした。「次のターンへ」で進められる。');
+  }
+  save();render();
+}
+// 閉じていた時間ぶんのターンをまとめて進める。開いている間は1秒ごとに時刻を見る
+function catchUp(){
+  if(VIEW||!S||!S.autoProgress)return 0;
+  let n=0;
+  while(Date.now()>=S.nextTurnAt&&n<CATCHUP_MAX){endTurn(true,true);n++;}
+  if(Date.now()>=S.nextTurnAt)S.nextTurnAt=Date.now()+TURN_MS; // 長期の留守は切り捨てる
+  if(n){
+    const h=Math.floor(n/24)?`約${Math.floor(n/24)}日${n%24}時間`:`${n}時間`;
+    log(`🕒 留守のあいだに${n}ターン進んだ（実時間で${h}）。畑の様子を確かめよう。`);
+    save(); render();
+  }
+  return n;
+}
+function fmtRemain(ms){
+  const s=Math.max(0,Math.ceil(ms/1000));
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+function renderClock(){
+  if(!S)return;
+  const remain=VIEW?0:S.nextTurnAt-Date.now();
+  const el=$('nextin');
+  const automatic=S.autoProgress;
+  if(el)el.textContent=VIEW?'—':automatic?fmtRemain(remain):'手動';
+  const et=$('endturn');
+  if(et&&!VIEW){
+    const label=automatic?`⏩ 待たずに次のターンへ（自動更新まで${fmtRemain(remain)}）`:'▶ 次のターンへ';
+    et.textContent=label+(S.turn%SEASON===0?' 📊 査定！':'');
+  }
+}
+
+// ---------- 査定（SEASONターンごと）----------
+const PRIZE=[600,400,300,200,150,100];
+function assessment(){
+  const season=Math.ceil((S.turn-1)/SEASON);
+  // NPCの作物内訳をでっち上げる（今期総量を2〜3作物に配分）
+  const avail=CROPS.filter(c=>c.unlock<=S.turn*2);
+  for(const n of S.npcs){
+    n.crop={};
+    const picks=avail.slice().sort(()=>Math.random()-.5).slice(0,2+Math.floor(Math.random()*2));
+    let rest=n.season;
+    picks.forEach((c,i)=>{
+      const v=(i===picks.length-1)?rest:Math.round(rest*(0.3+Math.random()*0.4));
+      n.crop[c.id]=v; rest-=v;
+    });
+  }
+  // 総合ランキング
+  const all=[{name:'あなたの農園',season:S.seasonPts,me:true},
+             ...S.npcs.map(n=>({name:n.name,season:n.season,npc:n}))];
+  all.sort((a,b)=>b.season-a.season);
+  log(`📊 ═══ 第${season}期 査定 ═══`);
+  all.forEach((f,i)=>{
+    const prize=PRIZE[i];
+    if(f.me){S.money+=prize;log(`🏅 総合${i+1}位（${f.season}pt）→ 賞金${prize}G`);}
+    else f.npc.money+=prize;
+  });
+  // 作物別1位ボーナス
+  for(const c of CROPS){
+    const mine=S.seasonCrop[c.id]||0;
+    if(mine<=0)continue;
+    const best=Math.max(...S.npcs.map(n=>n.crop[c.id]||0));
+    if(mine>best){S.money+=150;log(`👑 ${c.e} ${c.name}部門1位！ +150G`);}
+  }
+  // 市場ニュース：どれかの相場が大きく動く
+  const items=[...CROPS,...TREES];
+  const pick=items[Math.floor(Math.random()*items.length)];
+  const up=Math.random()<0.5;
+  S.prices[pick.id]=Math.max(0.5,Math.min(1.6,(S.prices[pick.id]||1)+(up?0.15:-0.15)));
+  log(`📰 市場ニュース：${pick.e}${pick.name}が${up?'品薄で値上がり':'豊作で値下がり'}（相場${Math.round(S.prices[pick.id]*100)}%）`);
+  // 今期リセット
+  S.seasonPts=0; S.seasonCrop={};
+  for(const n of S.npcs)n.season=0;
+  log(`💰 資金は${S.money}Gになった。農機ショップを見てみよう。`);
+}
+
+// ---------- 売却 ----------
+function sellStock(){
+  if(VIEW)return;
+  const total=stockTotal();
+  if(total<=0)return;
+  const apCost=hasStand()?0:1; // 販売所があれば手間いらず
+  if(S.ap<apCost){log('❌ 行動力が足りない。販売所があれば0APで売れる。');render();return;}
+  const gain=estSell();
+  S.money+=gain;
+  S.hasSoldCrop=true;
+  const bulk=bulkMult(total);
+  const notes=[bulk>1?`まとめ売り×${bulk}`:'',hasStand()?'販売所×1.2':''].filter(s=>s).join('・');
+  log(`💰 収穫物${total}ptを売却！ +${gain}G${notes?`（${notes}）`:''}`);
+  // 売った分だけその作物の相場が下がる（作りすぎると安くなる）
+  const by=stockMap();
+  for(const id in by){
+    if(by[id]<=0)continue;
+    const before=S.prices[id];
+    S.prices[id]=Math.max(0.5,S.prices[id]-by[id]/800);
+    if(before-S.prices[id]>=0.05){
+      const it=itemOf(id);
+      log(`📉 ${it.e}${it.name}の相場が下がった（${Math.round(S.prices[id]*100)}%）`);
+    }
+  }
+  S.lots=[]; S.ap-=apCost;
+  save(); render();
+}
+
+// ---------- 農機購入 ----------
+function machineLocked(m){return m.id==='tiller'&&(!S.harvests||!S.hasSoldCrop);}
+function buyMachine(id){
+  if(VIEW)return;
+  const m=MACHINES.find(m=>m.id===id);
+  if(!m||S.machines[id]||machineLocked(m)||S.money<m.cost)return;
+  S.money-=m.cost;
+  S.machines[id]=true;
+  if(id==='tractor')S.ap+=1;
+  log(`${m.e} ${m.name}を導入した！ ${m.desc}`);
+  save(); render();
+}
+
+// ---------- 描画 ----------
+const $=id=>document.getElementById(id);
+function render(){
+  $('turn').textContent=S.turn;
+  $('season').textContent=Math.ceil(S.turn/SEASON);
+  const sd=SEASONS[seasonOf(S.turn)];
+  $('seasonname').textContent=sd.e+sd.name;
+  $('weatherv').textContent=`${WEATHER[S.weather].e}${WEATHER[S.weather].name}（明日${WEATHER[S.forecast].e}）`;
+  $('ap').textContent=S.ap+'/'+maxAP();
+  $('woodv').textContent=S.wood;
+  $('stonev').textContent=S.stone;
+  $('workerv').innerHTML=(S.workers||0)
+    ?`${S.workers}人 <span class="dim" style="margin:0">-${wageTotal()}G/ターン</span>`:'0人';
+  $('moneyv').textContent=S.money+'G';
+  const total=stockTotal(), rotting=spoilingPts();
+  $('stockv').innerHTML=`${total}/${capacity()}pt`+
+    (rotting?` <span style="color:#c53030">🦠傷み中${rotting}pt</span>`:'');
+  const sb=$('sell');
+  sb.disabled=VIEW||total<=0||(!hasStand()&&S.ap<1);
+  sb.textContent=total<=0?'売る':`売る（${hasStand()?'0AP':'1AP'}・約${estSell()}G）`;
+  // 査定ターンはボタンで知らせる（文字は renderClock が毎秒書き換える）
+  const isAssess=(S.turn%SEASON===0), et=$('endturn');
+  et.className=isAssess?'assess':'';
+  $('farmnamev').textContent='🏡 '+(VIEW?VIEW.name:S.farmName);
+  renderClock();
+  const autoButton=$('autoturn');
+  autoButton.hidden=!!VIEW;
+  autoButton.textContent=`自動進行 ${S.autoProgress?'ON':'OFF'}`;
+  autoButton.setAttribute('aria-pressed',String(S.autoProgress));
+  // 閲覧モードでは自分の農園を操作するボタンを止める
+  et.disabled=!!VIEW;
+  $('share').disabled=!!VIEW;
+  $('reset').disabled=!!VIEW;
+  renderIntroGoal();
+  renderMap(); renderPlanted(); renderLand(); renderMarket(); renderSchedule(); renderStock(); renderMill();
+  renderTile(); renderRank(); renderShop(); renderLog();
+}
+function renderMap(){
+  const map=$('map'),restoreFocus=map.contains(document.activeElement);
+  map.innerHTML='';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x],d=document.createElement('button'),index=y*W+x;
+    const selected=!!S.sel&&S.sel[0]===x&&S.sel[1]===y;
+    d.type='button';d.tabIndex=index===tileFocusIndex?0:-1;
+    d.className=`cell t-${tl.t}`+(tl.canal?' canal':'')+(selected?' sel':'');
+    d.setAttribute('aria-pressed',String(selected));
+    const crop=itemOf(tl.crop||tl.tree);
+    const status=tl.flood?'、浸水中':tl.crop&&tl.g>=crop.turns?'、収穫できる':tl.needsTilling?'、土づくり待ち':'';
+    d.setAttribute('aria-label',`${y+1}行${x+1}列、${TER[tl.t].name}${crop?`、${crop.name}`:''}${status}`);
+    d.style.backgroundColor=TER[tl.t].bg; // 地形色。質感の模様はCSS側（背景画像）で重ねる
+    let inner=TER[tl.t].e;
+    if(tl.crop){
+      const c=CROPS.find(c=>c.id===tl.crop);
+      if(tl.g>=c.turns){ // 収穫可：濃い絵文字＋!（熟れすぎは⚠）
+        const badge=(tl.over||0)>2?'<span class="g" style="color:#ff6b6b">⚠</span>':'<span class="g" style="color:#ffd76b">!</span>';
+        d.innerHTML=`${c.e}${badge}`;
+      }else{ // 育成中：薄い絵文字＋進捗。何をどこに植えたか一目でわかる
+        d.innerHTML=`<span class="grow">${c.e}</span><span class="g">${tl.g}/${c.turns}</span>`;
+      }
+    }else if((tl.t==='field'||tl.t==='paddy')&&tl.needsTilling){
+      d.innerHTML='<span class="grow">⛏</span>';
+    }else if(tl.t==='clearing'){
+      d.innerHTML=`🚧<span class="g">${tl.work}</span>`;
+    }else if(tl.t==='orchard'){
+      const t=TREES.find(t=>t.id===tl.tree);
+      if(tl.fruit)d.innerHTML=`${t.e}<span class="g"${tl.fover>2?' style="color:#ff6b6b"':''}>${tl.fover>2?'⚠':'!'}</span>`;
+      else if(tl.grown)d.innerHTML=`🌳<span class="g">${nextTreeFruitIn(tl,t)}T</span>`;
+      else d.innerHTML=`<span class="grow">${t.e}</span><span class="g">${Math.floor(tl.g/t.mature*100)}%</span>`;
+    }else{
+      d.textContent=inner;
+    }
+    if(tl.t==='road'){
+      const horiz=(x>0&&S.tiles[y][x-1].t==='road')||(x<W-1&&S.tiles[y][x+1].t==='road');
+      d.classList.add(horiz?'road-h':'road-v');
+    }
+    if((tl.t==='field'||tl.t==='paddy')&&isIrrigated(x,y)){
+      const s=document.createElement('span');
+      s.className='irr'; s.textContent='💧';
+      d.appendChild(s);
+    }
+    if(tl.crop&&tl.weed){
+      const s=document.createElement('span');
+      s.className='weed'; s.textContent='🌿';
+      d.appendChild(s);
+    }
+    if(tl.crop&&tl.frost){
+      const s=document.createElement('span');
+      s.className='frost'; s.textContent='🧊';
+      d.appendChild(s);
+    }
+    if(tl.flood){
+      d.classList.add('flooded');
+      d.innerHTML=`🌊<span class="g">${tl.flood}</span>`;
+    }
+    d.onclick=e=>{
+      tileFocusIndex=index;S.sel=[x,y];tilePanelOpen=true;render();
+      if(e.detail===0)focusTileCommand();
+    };
+    map.appendChild(d);
+  }
+  if(restoreFocus)map.children[tileFocusIndex].focus({preventScroll:true});
+}
+function moveMapFocus(e){
+  const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  const delta=offsets[e.key];
+  if(!delta||e.altKey||e.ctrlKey||e.metaKey||!e.target.matches('.cell'))return;
+  e.preventDefault();
+  const cells=$('map').children;
+  const current=Array.from(cells).indexOf(e.target);
+  const x=Math.max(0,Math.min(W-1,current%W+delta[0]));
+  const y=Math.max(0,Math.min(H-1,Math.floor(current/W)+delta[1]));
+  cells[tileFocusIndex].tabIndex=-1;
+  tileFocusIndex=y*W+x;
+  cells[tileFocusIndex].tabIndex=0;cells[tileFocusIndex].focus();
+}
+function focusTileCommand(){
+  const command=$('actions').querySelector('button:not(:disabled)');
+  (command||$('tileinfo')).focus();
+}
+function closeTilePanel(){
+  tilePanelOpen=false;$('tilebox').removeAttribute('data-open');
+  $('map').children[tileFocusIndex]?.focus({preventScroll:true});
+}
+// 作付けサマリー：どの作物を何枚植えてるか＋収穫可・空き農地
+function renderPlanted(){
+  const cnt={},ready={},tcnt={},tready={};
+  let emptyField=0,tilling=0,weeds=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(tl.crop){
+      const c=CROPS.find(c=>c.id===tl.crop);
+      cnt[tl.crop]=(cnt[tl.crop]||0)+1;
+      if(tl.g>=c.turns)ready[tl.crop]=(ready[tl.crop]||0)+1;
+      if(tl.weed)weeds++;
+    }else if(tl.t==='orchard'){
+      tcnt[tl.tree]=(tcnt[tl.tree]||0)+1;
+      if(tl.fruit)tready[tl.tree]=(tready[tl.tree]||0)+1;
+    }else if((tl.t==='field'||tl.t==='paddy')&&tl.needsTilling)tilling++;
+    else if(tl.t==='field'||tl.t==='paddy')emptyField++;
+  }
+  const fmt=(o,r)=>Object.keys(o).map(id=>{
+    const it=itemOf(id);
+    return `${it.e}${o[id]}${r[id]?`<b style="color:#c53030">(!${r[id]})</b>`:''}`;
+  }).join(' ');
+  const parts=[];
+  if(Object.keys(cnt).length)parts.push('作付け '+fmt(cnt,ready));
+  if(Object.keys(tcnt).length)parts.push('果樹 '+fmt(tcnt,tready));
+  parts.push(`空き農地 ${emptyField}`);
+  if(weeds)parts.push(`<b style="color:#7a471a">🌿除草待ち ${weeds}</b>`);
+  if(tilling)parts.push(`<b style="color:#7a471a">⛏土づくり待ち ${tilling}</b>`);
+  $('planted').innerHTML=parts.join('｜')+'　<span class="dim" style="margin:0">(!)=収穫できる数</span>';
+  // 作付け構成の分割バー（作物＋果樹＋空き農地）
+  const bar=$('plantbar'); bar.innerHTML='';
+  if(typeof DK!=='undefined'){
+    const series=[...Object.keys(cnt).map(id=>({name:itemOf(id).name,value:cnt[id]})),
+                  ...Object.keys(tcnt).map(id=>({name:itemOf(id).name,value:tcnt[id]}))];
+    if(emptyField)series.push({name:'空き',value:emptyField});
+    if(tilling)series.push({name:'土づくり待ち',value:tilling});
+    if(series.length)DK.chart(bar,{type:'stackbar',barHeight:26,height:160,series});
+  }
+}
+// 土地カテゴリー面積：DashboardKitのドーナツで表示（未ロード時はチップにフォールバック）
+const LAND_ORDER=['field','paddy','orchard','clearing','waste','grass','woods','forest','rock','water','canal','well','sprink','hut','store','stand','road'];
+function renderLand(){
+  const cnt={};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)cnt[S.tiles[y][x].t]=(cnt[S.tiles[y][x].t]||0)+1;
+  const el=$('landinfo'),detail=$('landdetail');
+  el.innerHTML='';
+  const all=LAND_ORDER.filter(t=>cnt[t]).map(t=>({id:t,name:TER[t].name,value:cnt[t]}));
+  detail.innerHTML=all.map(d=>
+    `<span class="chip"><i style="background:${TER[d.id].bg}"></i>${d.name} ${d.value}</span>`).join('');
+  if(typeof DK!=='undefined'){
+    // ラベル衝突を避けるため、面積上位6区分＋残りを「その他」に集約する
+    const sorted=[...all].sort((a,b)=>b.value-a.value||LAND_ORDER.indexOf(a.id)-LAND_ORDER.indexOf(b.id));
+    const shown=sorted.slice(0,6).map(d=>({name:d.name,value:d.value}));
+    const other=sorted.slice(6).reduce((sum,d)=>sum+d.value,0);
+    if(other)shown.push({name:'その他',value:other});
+    const farm=(cnt.field||0)+(cnt.paddy||0)+(cnt.orchard||0);
+    DK.chart(el,{type:'donut',height:230,centerLabel:`耕作地 ${farm}マス`,series:shown});
+  }else{
+    el.innerHTML='<span class="dim">グラフを読み込めませんでした</span>';
+  }
+}
+// 相場パネル（前ターン比の矢印＋直近40ターンの推移ミニグラフ）
+function renderMarket(){
+  const items=[...unlockedCrops(),...unlockedTrees()];
+  $('market').innerHTML=items.map(i=>{
+    const p=price(i.id), pct=Math.round(p*100);
+    const prev=(S.pp&&S.pp[i.id])||p;
+    const arrow=p>prev+0.005?'<span style="color:#38a169">▲</span>':p<prev-0.005?'<span style="color:#c53030">▼</span>':'<span style="color:#cbd5e0">─</span>';
+    const col=pct>=110?'#38a169':pct<=90?'#c53030':'#333';
+    return `<div>${i.e}${i.name} <b style="color:${col}">${pct}%</b>${arrow}</div>`;
+  }).join('');
+  // 推移：作付け中＋在庫にある作物だけ線を出す（全部出すと読めない）
+  const hist=$('markethist'); hist.innerHTML='';
+  if(typeof DK==='undefined'||!S.ph||S.ph.length<3)return;
+  const active=new Set(Object.keys(stockMap()));
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x];
+    if(tl.crop)active.add(tl.crop);
+    if(tl.t==='orchard')active.add(tl.tree);
+  }
+  if(!active.size)return;
+  const series=[...active].slice(0,4).map(id=>({
+    name:itemOf(id).name, unit:'%',
+    values:S.ph.map(h=>h.p[id]!==undefined?Math.round(h.p[id]*100):null)
+  }));
+  DK.chart(hist,{type:'line',size:'mini',height:160,unit:'%',
+    labels:S.ph.map(h=>'T'+h.t),series});
+}
+// 収穫予定：植えてあるものが最短いつ収穫できるか
+function etaOf(tl,x,y){
+  if(tl.crop){
+    const c=CROPS.find(c=>c.id===tl.crop);
+    return estimateCropTurns(c,x,y,tl);
+  }
+  if(tl.t==='orchard'){
+    const tr=TREES.find(t=>t.id===tl.tree);
+    return nextTreeFruitIn(tl,tr);
+  }
+  return null;
+}
+function renderSchedule(){
+  const agg={};let weeds=0,tilling=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const tl=S.tiles[y][x], eta=etaOf(tl,x,y);
+    if(tl.weed)weeds++;
+    if(tl.needsTilling)tilling++;
+    if(eta===null)continue;
+    const id=tl.crop||tl.tree;
+    if(!agg[id])agg[id]={n:0,ready:0,min:999};
+    agg[id].n++;
+    if(eta===0)agg[id].ready++;
+    else agg[id].min=Math.min(agg[id].min,eta);
+  }
+  const maintenance=[weeds?`<div style="color:#7a471a">🌿 除草待ち×${weeds}</div>`:'',tilling?`<div style="color:#7a471a">⛏ 土づくり待ち×${tilling}</div>`:''].filter(Boolean).join('');
+  const rows=Object.keys(agg).map(id=>({id,...agg[id]})).sort((a,b)=>(a.ready?-1:a.min)-(b.ready?-1:b.min));
+  if(!rows.length){$('schedule').innerHTML=maintenance||'<span class="dim" style="margin:0">まだ何も植えていない</span>';return;}
+  $('schedule').innerHTML=maintenance+rows.map(r=>{
+    const it=itemOf(r.id);
+    const parts=[];
+    if(r.ready)parts.push(`<b style="color:#c53030">今収穫できる×${r.ready}</b>`);
+    if(r.min<999)parts.push(`次は約${r.min}ターン後（${SEASONS[seasonOf(S.turn+r.min)].e}）`);
+    return `<div>${it.e}${it.name}×${r.n} ─ ${parts.join('・')}</div>`;
+  }).join('');
+}
+// 在庫の鮮度。作物ごとに「あと何ターンで傷み始めるか」を出す
+function renderStock(){
+  const el=$('stockbox');
+  const lots=(S.lots||[]).slice();
+  if(!lots.length){
+    el.innerHTML='<span class="dim" style="margin:0">在庫なし。収穫すると倉庫に入る</span>';
+    return;
+  }
+  // 同じ作物は「もっとも古いロット」を基準に表示する（傷み始めが早い順）
+  const byId={};
+  lots.forEach(l=>{
+    const cur=byId[l.id];
+    byId[l.id]=cur
+      ? {id:l.id,pts:cur.pts+l.pts,left:Math.min(cur.left,freshLeft(l)),rot:cur.rot+(freshLeft(l)<=0?l.pts:0)}
+      : {id:l.id,pts:l.pts,left:freshLeft(l),rot:freshLeft(l)<=0?l.pts:0};
+  });
+  const rows=Object.values(byId).sort((a,b)=>a.left-b.left||b.pts-a.pts);
+  const rate=Math.round(spoilRate()*100);
+  el.innerHTML=rows.map(r=>{
+    const it=itemOf(r.id);
+    const state=r.rot
+      ? `<b style="color:#c53030">🦠傷み中 ${r.rot}pt（-${rate}%/ターン）</b>`
+      : r.left<=3?`<b style="color:#7a471a">あと${r.left}ターンで傷み始める</b>`
+      :`あと${r.left}ターン日持ち`;
+    return `<div>${it.e}${it.name} ${r.pts}pt ─ ${state}</div>`;
+  }).join('')+
+  `<div class="dim">日持ちは作物ごと（🍓8／🍅12／🥬20／🥕30／🥔🍠🎃40／🌾🫘60ターン）。`+
+  `倉庫1棟ごとに傷む速さが2割落ちる（現在 -${rate}%/ターン）</div>`;
+}
+// 加工場と人手。どちらも「手を増やさずに回す」ための設備
+function renderMill(){
+  const el=$('millbox'), by=stockMap(), parts=[];
+  // 加工場
+  if(!hasMill()){
+    parts.push('<div class="dim" style="margin:0">加工場がない。道路沿いのマスに建てると、'+
+      '傷む前の収穫物を日持ちする加工品に変えられる（値打ちも上がる）</div>');
+  }else{
+    const jobs=S.jobs||[];
+    parts.push(jobs.length
+      ? jobs.map(j=>{
+          const p=PRODUCTS.find(p=>p.id===j.pid);
+          return `<div>${p.e}${p.name} 加工中 ${j.pts}pt ─ あと${j.left}ターン</div>`;
+        }).join('')
+      : '<div class="dim" style="margin:0">加工待ちなし</div>');
+    parts.push(`<div class="dim">ライン ${jobs.length}/${MILL_LINES}　1回の投入は原料${MILL_CAP}ptまで（0AP・1ターン1回）</div>`);
+    const btns=PRODUCTS.map(p=>{
+      const avail=p.from.reduce((a,id)=>a+(by[id]||0),0);
+      if(!avail)return '';
+      const use=Math.min(avail,MILL_CAP);
+      const blocked=jobs.length>=MILL_LINES||(S.mill||0)>=1||VIEW;
+      const src=p.from.filter(id=>by[id]).map(id=>itemOf(id).e+by[id]).join('+');
+      return `<button data-mill="${p.id}"${blocked?' disabled':''}>`+
+        `${p.e}${p.name}に加工（${src}→${Math.round(use*p.gain)}pt・${p.turns}ターン）</button>`;
+    }).filter(s=>s).join('');
+    parts.push(btns||'<div class="dim" style="margin:0">加工できる在庫がない</div>');
+    parts.push(`<label style="display:block;margin-top:4px">`+
+      `<input type="checkbox" id="automill"${S.autoMill!==false?' checked':''}${VIEW?' disabled':''}> `+
+      `傷みかけを自動で加工に回す</label>`);
+  }
+  // 人手
+  const w=S.workers||0;
+  parts.push(`<div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px">`+
+    `🧑‍🌾 雇っている人 <b>${w}人</b>（上限${WORKER_MAX}人）　賃金 ${wageTotal()}G/ターン</div>`);
+  parts.push(`<div class="dim">1人が毎ターン${WORKER_TASKS}件こなす（収穫→除草→収穫後の耕起の順）。`+
+    `行動力とは別枠。賃金を払えないと辞める。雇用には作業小屋が必要（支度金${WORKER_HIRE}G）</div>`);
+  const canHire=!VIEW&&countTiles('hut')>0&&w<WORKER_MAX&&S.money>=WORKER_HIRE;
+  parts.push(`<button id="hire"${canHire?'':' disabled'}>🧑‍🌾 人を雇う（${WORKER_HIRE}G）</button>`+
+    `<button id="fire"${!VIEW&&w>0?'':' disabled'}>👋 辞めてもらう</button>`);
+  if(w)parts.push(`<label style="display:block;margin-top:4px">`+
+    `<input type="checkbox" id="autowork"${S.autoWork!==false?' checked':''}${VIEW?' disabled':''}> `+
+    `雇った人に作業を任せる</label>`);
+  el.innerHTML=parts.join('');
+  el.querySelectorAll('button[data-mill]').forEach(b=>{
+    b.onclick=()=>{if(startMill(b.dataset.mill)){save();render();}};
+  });
+  const am=$('automill');
+  if(am)am.onchange=()=>{S.autoMill=am.checked;save();render();};
+  const aw=$('autowork');
+  if(aw)aw.onchange=()=>{S.autoWork=aw.checked;save();render();};
+  $('hire').onclick=hireWorker;
+  $('fire').onclick=fireWorker;
+}
+function renderTile(){
+  const info=$('tileinfo'), actsDiv=$('actions');
+  $('tilebox').toggleAttribute('data-open',!!S.sel&&tilePanelOpen);
+  actsDiv.innerHTML='';
+  if(!S.sel){info.textContent='マップのタイルを選ぶ';return;}
+  const [x,y]=S.sel, tl=S.tiles[y][x];
+  let txt=`(${x},${y}) <b>${TER[tl.t].name}</b>`;
+  if(tl.canal)txt+=' 〰水路あり';
+  if(tl.flood)txt+=` ─ <span style="color:#21537f">🌊浸水中（水が引くまであと${tl.flood}ターン）</span>`;
+  if(tl.needsTilling){
+    const prev=itemOf(tl.lastCrop);
+    txt+=` ─ <span style="color:#7a471a">⛏土づくり待ち（前作:${prev?prev.e+prev.name:'不明'}）</span>`;
+  }
+  if(tl.t==='clearing')txt+=` ─ 完成まであと${tl.work}ターン（雨の日は進まない）`;
+  if(tl.t==='orchard'){
+    const t=TREES.find(t=>t.id===tl.tree);
+    txt+=` ─ ${t.e}${t.name}`;
+    if(!tl.grown)txt+=`（生育${tl.g}/${t.mature}・成木まであと${t.mature-tl.g}ターン）`;
+    else if(tl.fruit)txt+=` <b style="color:#c53030">実がなっている！</b>（あと${4-tl.fover}ターンで落果）`;
+    else txt+=`（次の実まで${nextTreeFruitIn(tl,t)}ターン・年1回）`;
+    if(t.good.length)txt+=` 旬:${t.good.map(s=>SEASONS[s].e).join('')}`;
+    if(t.dryLover)txt+=isIrrigated(x,y)?' ｜💧灌漑地（オリーブは苦手×0.8）':' ｜乾いた土（オリーブ好み×1.3）';
+    else txt+=isIrrigated(x,y)?' ｜💧灌漑済み×1.5':'';
+  }
+  if(tl.crop){
+    const c=CROPS.find(c=>c.id===tl.crop);
+    txt+=` ─ ${c.e}${c.name} 生育${Math.min(tl.g,c.turns)}/${c.turns}`;
+    if(c.dry)txt+='（乾燥に強い）';
+    const seas=seasonOf(S.turn);
+    if(c.good.includes(seas))txt+=' ★今が旬（生育+1・今収穫なら×1.3）';
+    else if(c.bad.includes(seas))txt+=' ⚠今は苦手（今収穫なら×0.7）';
+    if(tl.fert)txt+=' 🧪肥料済み';
+    if(tl.weed)txt+=' <span style="color:#7a471a">🌿雑草あり（生育-1・収量-25%）</span>';
+    if(tl.dmg)txt+=` <span style="color:#c53030">🔥傷み-${tl.dmg*15}%</span>`;
+    if(tl.frost)txt+=` <span style="color:#21537f">🧊霜の傷み-${Math.round(tl.frost*FROST_LOSS*100)}%</span>`;
+    if(!c.good.includes('winter')&&frostGuarded(x,y))txt+=' ｜💦スプリンクラーで霜による減収を防ぐ';
+    const adj=adjEffect(x,y,tl.crop);
+    if(adj.mod)txt+=`<br>隣接効果 ${adj.mod>0?'+':''}${Math.round(adj.mod*100)}%（${[adj.same?`同じ作物×${adj.same}`:'',adj.diff?`違う作物×${adj.diff}`:'',adj.bean?'豆の隣':''].filter(s=>s).join('・')}）`;
+    if(tl.g>=c.turns){
+      const overP=Math.min(0.6,Math.max(0,(tl.over||0)-2)*0.10);
+      txt+=' <b style="color:#c53030">収穫できる！</b>';
+      if(overP)txt+=` <span style="color:#c53030">⚠熟れすぎ-${Math.round(overP*100)}%（あと${9-(tl.over||0)}ターンで枯れる）</span>`;
+      else if((tl.over||0)>0)txt+=`（新鮮なのはあと${3-tl.over}ターン）`;
+    }
+  }
+  if((tl.t==='field'||tl.t==='paddy'))txt+=isIrrigated(x,y)?' ｜💧灌漑済み':' ｜灌漑なし（水辺・水路の隣か井戸の周囲で×1.5）';
+  info.innerHTML=txt;
+  if(VIEW){actsDiv.innerHTML='<div class="dim" style="margin:0">閲覧モード。タイルの様子は見られるが操作はできない。</div>';return;}
+  for(const a of tileActions(x,y)){
+    const b=document.createElement('button');
+    b.type='button';b.textContent=a.label;
+    const blocked=(a.ok&&!a.ok())||S.ap<a.ap;
+    b.disabled=blocked;
+    if(blocked&&a.ng)b.title=a.ng;
+    b.onclick=e=>{execAction(x,y,a);if(e.detail===0)focusTileCommand();};
+    actsDiv.appendChild(b);
+  }
+}
+
+function renderRank(){
+  // 農園名をクリックすると、その農園の地図と作付けを見に行ける
+  const list=farmList();
+  // 同点時は累計収穫→資金→名前で決める。見ている農園が上に来てしまうのを防ぐ
+  const ranked=list.map((f,idx)=>({...f,idx})).sort((a,b)=>
+    (b.season||0)-(a.season||0)||(b.total||0)-(a.total||0)||
+    (b.money||0)-(a.money||0)||a.name.localeCompare(b.name,'ja'));
+  const table=$('rank');
+  table.innerHTML='<tr><th>順位</th><th>農園</th><th class="num">今期収穫</th><th class="num">資金</th></tr>';
+  ranked.forEach((f,i)=>{
+    const row=table.insertRow();
+    if(f.me)row.classList.add('me');
+    row.insertCell().textContent=i+1;
+    const cell=row.insertCell();
+    const label=f.me&&!VIEW?cell:document.createElement('button');
+    if(label!==cell){
+      label.type='button';label.className='visit';label.onclick=()=>visitFarm(f.idx);cell.append(label);
+    }
+    label.textContent=f.name;
+    if(f.me){
+      const mark=document.createElement('span');
+      mark.className='dim';mark.style.margin='0';mark.textContent=VIEW?' ← 見ている':' ← 自分';
+      label.append(mark);
+    }
+    const score=row.insertCell(),money=row.insertCell();
+    score.className=money.className='num';score.textContent=`${f.season}pt`;money.textContent=`${f.money}G`;
+  });
+  const left=SEASON-((S.turn-1)%SEASON);
+  $('assessin').textContent=left===1?'💰 次のターン終了で査定！':`💰 査定まであと${left}ターン`;
+  $('nextassess').innerHTML=`🧺累計収穫 ${S.totalPts}pt ｜ 査定＝10ターンごと。順位と作物別1位で賞金。`+
+    `<br>農園名をクリックすると、その農園の地図と作付けを見に行ける。`;
+}
+function renderIntroGoal(){
+  const goal=$('introgoal');
+  goal.hidden=!!VIEW||!!S.machines.tiller;
+  if(goal.hidden)return;
+  const active=S.harvests?(S.hasSoldCrop?2:1):0;
+  const labels=['初収穫','初売却','耕運機'];
+  Array.from($('introsteps').children).forEach((step,i)=>{
+    step.textContent=`${i<active?'✓ ':`${i+1}. `}${labels[i]}`;
+    step.classList.toggle('done',i<active);
+    if(i===active)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');
+  });
+  const hasCrop=S.tiles.some(row=>row.some(tile=>tile.crop));
+  const hint=active===0
+    ?(hasCrop?'収穫予定を見ながらターンを進め、育った作物を収穫しよう。':'草地を選んで開墾し、畑ができたらにんじんを植えよう。')
+    :active===1?'収穫した作物を、画面上部の「売る」から売却しよう。'
+    :S.money<TILLER_COST?`耕運機は${TILLER_COST}G。作物を売って資金をためよう（${S.money}/${TILLER_COST}G）。`
+    :'農機・資材ショップで耕運機を買おう。開墾が早くなり、行動力も使わずに済む。';
+  $('introhint').textContent=hint;
+}
+function renderShop(){
+  const shop=$('shop'); shop.innerHTML='';
+  for(const m of MACHINES){
+    const b=document.createElement('button');
+    const locked=machineLocked(m);
+    if(S.machines[m.id]){b.textContent=`${m.e} ${m.name} ✅`;b.disabled=true;}
+    else if(VIEW){b.textContent=`${m.e} ${m.name} ${m.cost}G`;b.disabled=true;}
+    else{b.textContent=`${m.e} ${m.name} ${m.cost}G${locked?'（初売却で解禁）':''}`;b.disabled=locked||S.money<m.cost;b.onclick=()=>buyMachine(m.id);}
+    b.title=m.desc;
+    shop.appendChild(b);
+  }
+  const hint=document.createElement('div');
+  hint.className='price';
+  hint.textContent='カーソルを乗せると効果を表示';
+  shop.appendChild(hint);
+  // 資材屋：伐採・採石が追いつかない分を買う（0AP）
+  const mat=document.createElement('div');
+  mat.style.cssText='margin-top:8px;border-top:1px solid #eee;padding-top:6px';
+  mat.innerHTML='<div style="font-size:15px;margin-bottom:4px">🚚 資材屋（0AP・まとめ買いが安い）</div>'+
+    MATERIALS.map(m=>`<button data-mat="${m.id}"${VIEW||S.money<m.cost?' disabled':''}>`+
+      `${m.e}${m.name}+${m.qty}（${m.cost}G）</button>`).join('')+
+    `<div class="price">建物に必要な木材：🛖小屋8・🏠倉庫10・🏪販売所8・🏭加工場12</div>`;
+  shop.appendChild(mat);
+  mat.querySelectorAll('button[data-mat]').forEach(b=>{
+    b.onclick=()=>buyMaterial(b.dataset.mat);
+  });
+  // 作物・果樹アンロック状況
+  const allItems=[...CROPS,...TREES];
+  const next=allItems.filter(i=>S.harvests<i.unlock).sort((a,b)=>a.unlock-b.unlock)[0];
+  const un=[...unlockedCrops(),...unlockedTrees()].map(i=>i.e+i.name).join('・');
+  const seas=seasonOf(S.turn), sd=SEASONS[seas];
+  const shun=allItems.filter(i=>i.good.includes(seas)).map(i=>i.e+i.name).join('・');
+  $('unlockinfo').innerHTML=`今の季節：${sd.e}${sd.name}（旬：${shun}）`+
+    `<br>解禁済み：${un}`+
+    (next?`<br>次の解禁：${next.e}${next.name}（累計収穫${next.unlock}回。現在${S.harvests}回）`:'<br>全部解禁済み！');
+}
+function renderLog(){
+  const rows=document.createDocumentFragment();
+  for(const message of S.log){
+    const row=document.createElement('div');row.textContent=message;rows.append(row);
+  }
+  $('log').replaceChildren(rows);
+}
+
+// ---------- 起動 ----------
+$('endturn').onclick=()=>endTurn();
+$('autoturn').onclick=toggleAutoProgress;
+$('closetile').onclick=closeTilePanel;
+$('map').addEventListener('keydown',moveMapFocus);
+$('tilebox').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();closeTilePanel();}
+});
+$('sell').onclick=sellStock;
+$('share').onclick=shareFarm;
+// 農園に名前をつける。名前はランキングと共有URLに出る
+function askFarmName(current){
+  const name=prompt('農園の名前をつけよう（ランキングと共有URLに出る）',current||'わたしの農園');
+  if(name===null)return null;              // キャンセル
+  return name.trim()||'わたしの農園';
+}
+// 今の農園を捨てて別の土地で開拓し直す。保存はこのブラウザの中だけなので、
+// 消えるのは自分の世界（ランキングの他農園も作り直される）。共有URLは押した時点の記録として残る
+$('reset').onclick=()=>{
+  if(VIEW)return;
+  const name=S&&S.farmName?`「${S.farmName}」`:'今の農園';
+  if(!confirm(`${name}を捨てて、別の土地で新しく始める？\n\n`+
+    '・このブラウザの記録だけが作り直される（地図・作付け・資金・ランキングの他農園）\n'+
+    '・元に戻せない\n'+
+    '・記録を残したいなら、先に「自分の農園のURL」でURLを作って保存しておく'))return;
+  const newName=askFarmName('あたらしい農園');
+  if(newName===null)return;
+  localStorage.removeItem(SAVE);
+  newGame(newName);
+};
+$('sharecopy').onclick=()=>{const el=$('shareurl');el.select();navigator.clipboard.writeText(el.value).catch(()=>document.execCommand('copy'));};
+$('shareclose').onclick=()=>{$('sharebar').style.display='none';};
+$('leaveview').onclick=()=>{location.hash='';location.reload();};
+
+// URLに農園コードが付いていれば、その農園を閲覧モードで開く
+async function boot(){
+  const m=location.hash.match(/[#&]farm=([^&]+)/);
+  if(m){
+    try{enterView(validateFarmSnapshot(await decodeFarm(decodeURIComponent(m[1]))));return;}
+    catch(e){
+      VIEW=null;S=null;$('viewbar').style.display='none';document.title='箱庭農園';
+      alert('農園コードを読み込めなかった。URLが途中で切れている可能性がある。');
+    }
+  }
+  if(!load()){
+    newGame(askFarmName('わたしの農園')||'わたしの農園');
+  }else{
+    catchUp();   // 閉じているあいだに過ぎたターンをまとめて処理する
+    render();
+  }
+  // 開いている間は1秒ごとに時刻を見て、1時間経ったらターンを進める
+  setInterval(()=>{
+    if(VIEW||!S||!S.autoProgress)return;
+    if(Date.now()>=S.nextTurnAt)catchUp(); else renderClock();
+  },1000);
+  // スリープ復帰やタブ切り替えでも取りこぼさない
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp();});
+  window.addEventListener('focus',()=>catchUp());
+}
+boot();
+</script>
+</body>
+</html>
