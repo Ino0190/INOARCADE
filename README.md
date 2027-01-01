@@ -16,7 +16,7 @@
 | --- | --- |
 | SPACE SKIPPER ― 遠星航路 | <https://ino0190.github.io/SpaceSkipper/> |
 | ショベルワークス | <https://ino0190.github.io/EXCAVATOR/> |
-| 箱庭農園 | [農園を開く](games/hakoniwa-farm/index.html) |
+| 箱庭農園 | <https://ino0190.github.io/HakoniwaFarm/> |
 | ブロック崩し | <https://ino0190.github.io/Breakout/> |
 | MIRAGE WING ミラージュウィング | [灯台諸島へ出撃](games/skypost/index.html) |
 | Forklift Works | <https://ino0190.github.io/Forklift-Works/> |
