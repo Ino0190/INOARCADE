@@ -79,7 +79,7 @@ main { padding: clamp(22px,3vw,42px) 0 55px; }
 .library-rail { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
 .games { grid-column: 2; display: flex; gap: clamp(10px,1.35vw,18px); padding: 0; margin: 0; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .games::-webkit-scrollbar { display: none; }
-.games > li { flex: 1 0 clamp(150px,13vw,165px); min-width: 0; scroll-snap-align: start; }
+.games > li { flex: 1 0 clamp(176px,14vw,184px); min-width: 0; scroll-snap-align: start; }
 .library-arrow { grid-row: 1; align-self: center; display: grid; place-items: center; width: 40px; height: 44px; border: 1px solid var(--edge); border-radius: 5px; background: #20212c; cursor: pointer; }
 .library-prev { grid-column: 1; margin-right: 8px; }
 .library-next { grid-column: 3; margin-left: 8px; }
@@ -89,7 +89,7 @@ main { padding: clamp(22px,3vw,42px) 0 55px; }
 .thumb { overflow: hidden; aspect-ratio: 1.73; background: #363244; }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .card-copy { position: relative; padding: 12px 14px 15px; }
-.category { display: block; font-size: 11px; color: #c1bfce; }
+.category { display: block; font-size: 11px; line-height: 1.5; color: #c1bfce; }
 .card h3 { margin: 4px 16px 0 0; height: clamp(31px, 2.9vw, 43px); }
 .arrow { position: absolute; right: 10px; bottom: 16px; color: var(--muted); font: 17px/1 system-ui; }
 .card:hover, .card:focus-visible { border-color: var(--lime); }
@@ -120,6 +120,7 @@ main { padding: clamp(22px,3vw,42px) 0 55px; }
   .selector { grid-row: 5; grid-column: 2; position: static; align-self: center; margin: 0 12px 0 0; }
   .selector button { width: 38px; min-height: 40px; }
   .games { gap: 12px; }
+  .games > li { flex-basis: 168px; }
   .section-head { margin: 25px 0 12px; gap: 12px; }
   .card-copy { padding: 10px 9px 12px; }
   .card h3 { height: clamp(29px, 7.5vw, 38px); }

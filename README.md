@@ -23,7 +23,7 @@
 | Forklift Works | <https://ino0190.github.io/Forklift-Works/> |
 | ブロック崩し | <https://ino0190.github.io/Breakout/> |
 | PetMessenger | <https://ino0190.github.io/PetMessenger/> |
-| 羅占盤（Meiban9） | <https://rasenban.com/> |
+| 羅占盤 | <https://rasenban.com/> |
 
 ## 作品ロゴ
 
