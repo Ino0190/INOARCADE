@@ -8,7 +8,7 @@
 
 ## 開き方
 
-`index.html` をブラウザーで開いてください。ポータルの画像とスタイルは同梱しています。ビルドは不要です。GitHub Pagesで手動公開するときは、このフォルダーの中身を同じ配置で置きます。作品のリンク・説明・並び順は `index.html` の作品一覧で管理します。
+`index.html` をブラウザーで開いてください。ポータルの画像とスタイルは同梱しています。ビルドは不要です。GitHub Pagesで手動公開するときは、このフォルダーの中身を同じ配置で置きます。各ゲームの本体は作品ごとのリポジトリで管理します。作品のリンク・説明・並び順は `index.html` の作品一覧で管理します。
 
 ## 掲載作品
 
@@ -16,7 +16,7 @@
 | --- | --- |
 | SPACE SKIPPER ― 遠星航路 | <https://ino0190.github.io/SpaceSkipper/> |
 | 平安京 | <https://ino0190.github.io/heiankyo/> |
-| MIRAGE WING ミラージュウィング | [灯台諸島へ出撃](games/skypost/index.html) |
+| MIRAGE WING ミラージュウィング | <https://ino0190.github.io/skypost/> |
 | ショベルワークス | <https://ino0190.github.io/EXCAVATOR/> |
 | Fleet Battle | <https://ino0190.github.io/Fleet-Battle/> |
 | 箱庭農園 | <https://ino0190.github.io/HakoniwaFarm/> |
