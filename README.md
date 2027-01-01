@@ -2,7 +2,7 @@
 
 **GitHub Pages で遊ぶ**　<https://ino0190.github.io/INOARCADE/>
 
-宇宙探索・交易ゲーム「SPACE SKIPPER」をはじめ、8作品を遊べるブラウザーゲームのポータルです。トップの動画は9秒ごとに次の作品へ進みます。画像右上のボタンで一時停止・再開でき、左右のボタンで作品を選べます。作品カードを押すと各作品の公開ページへ進みます。
+宇宙探索・交易ゲーム「SPACE SKIPPER」をはじめ、10作品を遊べるブラウザーゲームのポータルです。トップの動画は9秒ごとに次の作品へ進みます。画像右上のボタンで一時停止・再開でき、左右のボタンで作品を選べます。作品カードを選ぶと上のプレビューがその作品に固定されます。同じカードをもう一度押すか、紹介枠の開始ボタンを押すと別のタブで開きます。
 
 ![ゲームセンターの画面](preview.jpg)
 
@@ -17,6 +17,8 @@
 | SPACE SKIPPER ― 遠星航路 | <https://ino0190.github.io/SpaceSkipper/> |
 | ショベルワークス | <https://ino0190.github.io/EXCAVATOR/> |
 | 箱庭農園 | [農園を開く](games/hakoniwa-farm/index.html) |
+| ブロック崩し | <https://ino0190.github.io/Breakout/> |
+| MIRAGE WING ミラージュウィング | [灯台諸島へ出撃](games/skypost/index.html) |
 | Forklift Works | <https://ino0190.github.io/Forklift-Works/> |
 | Fleet Battle | <https://ino0190.github.io/Fleet-Battle/> |
 | 平安京 | <https://ino0190.github.io/heiankyo/> |

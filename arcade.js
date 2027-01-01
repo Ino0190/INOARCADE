@@ -12,6 +12,7 @@
   const stillIntervalMs = 6000;
   const videoIntervalMs = 9000;
   let current = 0;
+  let chosen = null;
   let timer;
   let playing = !reducedMotion.matches;
   let overLaunch = false;
@@ -26,24 +27,25 @@
 
   function schedule() {
     clearTimeout(timer);
-    if (!playing || cards.length < 2 || document.hidden || overLaunch || document.activeElement === launch) return;
-    timer = setTimeout(() => {
-      select(current + 1, false);
-      schedule();
-    }, cards[current].dataset.video ? videoIntervalMs : stillIntervalMs);
+    if (chosen !== null || !playing || cards.length < 2 || document.hidden || overLaunch || document.activeElement === launch) return;
+    const interval = cards[current].dataset.video ? videoIntervalMs : stillIntervalMs;
+    timer = setTimeout(() => select(current + 1, false), interval);
   }
   function setPlaying(value) {
     playing = value;
-    const label = playing ? '動画と自動切り替えを一時停止' : '動画と自動切り替えを再開';
-    rotation.textContent = playing ? 'Ⅱ' : '▶';
+    const stillChoice = chosen !== null && !cards[chosen].dataset.video;
+    let label = playing ? '動画と自動切り替えを一時停止' : '動画と自動切り替えを再開';
+    if (stillChoice) label = '自動切り替えを再開';
+    else if (chosen !== null && playing) label = 'プレビュー動画を一時停止';
+    rotation.textContent = playing && !stillChoice ? 'Ⅱ' : '▶';
     rotation.setAttribute('aria-label', label);
     rotation.title = label;
     updateVideoPlayback();
     schedule();
   }
   function step(delta) {
+    clearChoice();
     select(current + delta);
-    schedule();
   }
   function select(index, announce = true) {
     current = (index + cards.length) % cards.length;
@@ -68,7 +70,7 @@
       video.removeAttribute('src');
       video.load();
     }
-    updateVideoPlayback();
+    setPlaying(playing);
     document.querySelector('#position').textContent = String(current + 1).padStart(2, '0');
     if (announce) announcement.textContent = logo.alt + '、' + cards.length + '作品中' + (current + 1) + '番目';
   }
@@ -81,7 +83,30 @@
     step(event.key === 'ArrowRight' ? 1 : -1);
   });
   rotation.hidden = cards.length < 2;
-  rotation.addEventListener('click', () => setPlaying(!playing));
+  function clearChoice() {
+    if (chosen !== null) cards[chosen].removeAttribute('aria-current');
+    chosen = null;
+  }
+  const cardHint = document.querySelector('#card-hint');
+  cardHint.hidden = false;
+  cards.forEach((card, index) => {
+    card.setAttribute('aria-describedby', 'card-hint new-tab-hint');
+    card.addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (chosen === index) return;
+      event.preventDefault();
+      clearChoice();
+      chosen = index;
+      card.setAttribute('aria-current', 'true');
+      select(index);
+      if (feature.getBoundingClientRect().bottom <= 0) feature.scrollIntoView({block: 'end'});
+    });
+  });
+  rotation.addEventListener('click', () => {
+    const resume = !playing || (chosen !== null && !cards[chosen].dataset.video);
+    if (resume) clearChoice();
+    setPlaying(resume);
+  });
   video.addEventListener('playing', () => {
     if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) video.hidden = false;
   });
@@ -124,7 +149,6 @@
   new ResizeObserver(updateLibraryArrows).observe(library);
   updateLibraryArrows();
 
-  select(0, false);
   feature.hidden = false;
-  setPlaying(playing);
+  select(0, false);
 })();

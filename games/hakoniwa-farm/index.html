@@ -126,10 +126,52 @@ button.visit:hover{background:#edf2f4}
 #sharebar{background:#f4f4ef;color:#7a471a;border-left:4px solid #ba8425;flex-wrap:wrap}
 #shareurl{font-family:inherit;font-size:15px;padding:5px 8px;border:1px solid #888;background:#fff;flex:1;min-width:260px}
 </style>
+<style>
+.arcade-return { display: inline-flex; align-items: center; min-height: 26px; color: inherit; font: 500 13px/1.3 system-ui, sans-serif; text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
+#top .arcade-return { color: #274f6c; }
+</style>
+<style>
+  #gameTitle {
+    position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; padding: max(24px, 6vw); border: 0; border-radius: 0; overflow: auto;
+    background: var(--title-bg); color: var(--title-ink); font-family: inherit; text-align: left;
+  }
+  #gameTitle[open] { display: flex; flex-direction: column; align-items: flex-start; }
+  #gameTitle::backdrop { background: var(--title-base, #101825); }
+  #gameTitle .title-content { width: min(100%, 660px); margin-block: auto; }
+  #gameTitle h1 { margin: 0; font-size: inherit; }
+  #gameTitle h1 img { display: block; width: min(100%, var(--logo-width, 560px)); height: auto; }
+  #gameTitle p { max-width: 27em; margin: 20px 0 26px; font-size: clamp(15px, 1.7vw, 20px); line-height: 1.8; color: inherit; }
+  #titleStart { display: block; width: fit-content; min-height: 48px; padding: 10px 30px; border: 1px solid var(--title-accent); border-radius: 5px;
+    background: var(--title-accent); color: var(--button-ink); font: 750 17px/1.5 system-ui,sans-serif; cursor: pointer; }
+  #titleStart:hover { filter: brightness(1.1); }
+  #gameTitle :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+  #titleStart:focus-visible { outline-color: var(--title-ink); }
+  #gameTitle .arcade-return { display: inline-flex; min-height: 44px; align-items: center; margin-top: 14px; color: inherit; }
+  @media (max-width: 620px) and (orientation: portrait) {
+    #gameTitle { padding: 24px max(22px, 7vw) max(22px, env(safe-area-inset-bottom)); }
+    #gameTitle .title-content { margin-block: auto 0; }
+  }
+
+  #gameTitle { --title-ink: #fff6d9; --title-accent: #edd383; --button-ink: #243728; --logo-width: 440px;
+    --title-base: #1c382b; --title-bg: linear-gradient(90deg,#142e22 4%,#173927ed 34%,#1e40295c 78%), #33593d url("../../assets/hakoniwa-farm.webp") center / cover; }
+  @media (max-width: 620px) and (orientation: portrait) {
+    #gameTitle { --title-bg: linear-gradient(0deg,#142e22 4%,#183a27f2 42%,#284a2940 90%), #33593d url("../../assets/hakoniwa-farm.webp") center / cover; }
+  }
+
+</style>
 </head>
 <body>
+<dialog id="gameTitle" aria-labelledby="titleName">
+  <div class="title-content">
+    <h1 id="titleName"><img src="../../assets/logos/hakoniwa-farm.webp" alt="箱庭農園"></h1>
+    <p>草地を畑に変え、季節に合わせて作物を育てよう。</p>
+    <button type="button" id="titleStart">自分の農園を開く</button>
+    <a class="arcade-return" href="../../index.html#library">← アーケードに戻る</a>
+  </div>
+</dialog>
 <div id="top">
-  <h1>🚜 箱庭農園</h1>
+  <h1>🚜 箱庭農園</h1><a class="arcade-return" href="../../index.html#library">← アーケードに戻る</a>
   <div class="stat" id="farmnamev"></div>
   <div class="stat">第<span id="turn"></span>ターン（第<span id="season"></span>期・<span id="seasonname"></span>）</div>
   <div class="stat">⏳次のターンまで <span id="nextin">--:--</span></div>
@@ -2073,7 +2115,7 @@ $('shareclose').onclick=()=>{$('sharebar').style.display='none';};
 $('leaveview').onclick=()=>{location.hash='';location.reload();};
 
 // URLに農園コードが付いていれば、その農園を閲覧モードで開く
-async function boot(){
+async function showFarmEntry(){
   const m=location.hash.match(/[#&]farm=([^&]+)/);
   if(m){
     try{enterView(validateFarmSnapshot(await decodeFarm(decodeURIComponent(m[1]))));return;}
@@ -2082,6 +2124,15 @@ async function boot(){
       alert('農園コードを読み込めなかった。URLが途中で切れている可能性がある。');
     }
   }
+  const title=document.getElementById('gameTitle');
+  title.showModal();
+  title.addEventListener('cancel',event=>event.preventDefault());
+  document.getElementById('titleStart').addEventListener('click',()=>{
+    title.close();
+    openOwnFarm();
+  },{once:true});
+}
+function openOwnFarm(){
   if(!load()){
     newGame(askFarmName('わたしの農園')||'わたしの農園');
   }else{
@@ -2097,7 +2148,7 @@ async function boot(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp();});
   window.addEventListener('focus',()=>catchUp());
 }
-boot();
+showFarmEntry();
 </script>
 </body>
 </html>
