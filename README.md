@@ -15,13 +15,13 @@
 | 作品 | 公開ページ |
 | --- | --- |
 | SPACE SKIPPER ― 遠星航路 | <https://ino0190.github.io/SpaceSkipper/> |
-| ショベルワークス | <https://ino0190.github.io/EXCAVATOR/> |
-| 箱庭農園 | <https://ino0190.github.io/HakoniwaFarm/> |
-| ブロック崩し | <https://ino0190.github.io/Breakout/> |
-| MIRAGE WING ミラージュウィング | [灯台諸島へ出撃](games/skypost/index.html) |
-| Forklift Works | <https://ino0190.github.io/Forklift-Works/> |
-| Fleet Battle | <https://ino0190.github.io/Fleet-Battle/> |
 | 平安京 | <https://ino0190.github.io/heiankyo/> |
+| MIRAGE WING ミラージュウィング | [灯台諸島へ出撃](games/skypost/index.html) |
+| ショベルワークス | <https://ino0190.github.io/EXCAVATOR/> |
+| Fleet Battle | <https://ino0190.github.io/Fleet-Battle/> |
+| 箱庭農園 | <https://ino0190.github.io/HakoniwaFarm/> |
+| Forklift Works | <https://ino0190.github.io/Forklift-Works/> |
+| ブロック崩し | <https://ino0190.github.io/Breakout/> |
 | PetMessenger | <https://ino0190.github.io/PetMessenger/> |
 | 羅占盤（Meiban9） | <https://rasenban.com/> |
 
