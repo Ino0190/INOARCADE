@@ -6,8 +6,17 @@
   <meta name="theme-color" content="#14151d">
   <meta name="description" content="宇宙探索、油圧ショベル、箱庭農園、ブロック崩し、ミラージュウィング、フォークリフト、艦隊戦、平安京、ペットの手紙、9つの占術。INO ARCADE から10のブラウザー作品へ。">
   <title>INO ARCADE | ゲームセンター</title>
-  <link rel="stylesheet" href="style.css?v=card-layout">
-  <script defer src="arcade.js?v=card-preview"></script>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="INO ARCADE">
+  <meta property="og:title" content="INO ARCADE | ゲームセンター">
+  <meta property="og:description" content="重機も、艦隊も、平安京も。ひとりで作っているブラウザゲームと作品を集めました。インストールなしで遊べます。">
+  <meta property="og:url" content="https://ino0190.github.io/INOARCADE/">
+  <meta property="og:image" content="https://ino0190.github.io/INOARCADE/ogp.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css?v=grid">
+  <script defer src="arcade.js?v=grid"></script>
 </head>
 <body>
   <a class="skip" href="#library">作品一覧へ移動</a>
@@ -18,6 +27,7 @@
     </div>
   </header>
   <main id="top" class="wrap">
+    <div class="author"><p>重機も艦隊も平安京も、ひとりで作っています。</p><a href="https://ino0190.github.io/portfolio/" target="_blank" rel="noopener" aria-describedby="new-tab-hint">作者について</a></div>
     <span id="new-tab-hint" hidden>新しいタブで開きます</span>
     <section id="feature" class="feature" aria-label="作品プレビュー" hidden>
       <div class="feature-copy">
@@ -39,10 +49,8 @@
       <span class="sr-only" id="announcement" role="status"></span>
     </section>
     <section id="library" aria-labelledby="library-title">
-      <div class="section-head"><h2 id="library-title"><span class="slices" aria-hidden="true"></span>作品ラインナップ</h2><span class="rule" aria-hidden="true"></span><p id="card-hint" hidden>1回でプレビュー、もう1回で開始</p></div>
-      <div class="library-rail">
-      <button class="library-arrow library-prev" type="button" aria-label="作品一覧を左へ" aria-controls="games" hidden><span class="chevron prev" aria-hidden="true"></span></button>
-      <ul class="games" id="games">
+      <div class="section-head"><h2 id="library-title"><span class="slices" aria-hidden="true"></span>ゲーム</h2><span class="rule" aria-hidden="true"></span></div>
+      <ul class="games">
         <li>
           <a class="card" target="_blank" rel="noopener" aria-describedby="new-tab-hint" href="https://ino0190.github.io/SpaceSkipper/" data-type="space-skipper" data-video="assets/space-skipper.mp4" data-description="小さな連絡艇「ツバメ」で11の星系を巡ろう。貨物を届けて船を改装し、行き交う船と交信しながら、次のワープ門を目指します。" data-action="ゲームを始める">
             <div class="thumb"><img src="assets/space-skipper.webp" width="1200" height="660" alt="環のある惑星を背に、連絡艇ツバメがワープ門へ向かう"></div>
@@ -91,8 +99,11 @@
             <div class="card-copy"><span class="category">アーケード</span><h3><img class="wordmark" src="assets/logos/breakout.webp" alt="ブロック崩し"></h3><span class="arrow" aria-hidden="true">↗</span></div>
           </a>
         </li>
+      </ul>
+      <div class="section-head"><h2><span class="slices" aria-hidden="true"></span>ほかの作品</h2><span class="rule" aria-hidden="true"></span></div>
+      <ul class="games">
         <li>
-          <a class="card" target="_blank" rel="noopener" aria-describedby="new-tab-hint" href="https://ino0190.github.io/PetMessenger/" data-type="pet" data-video="assets/pet.mp4" data-description="クマ、ネコ、イヌから相棒を選んで一緒に暮らす。書いたお手紙は、あなたのペットが相手の部屋までお届け。" data-action="ゲームを始める">
+          <a class="card" target="_blank" rel="noopener" aria-describedby="new-tab-hint" href="https://ino0190.github.io/PetMessenger/" data-type="pet" data-video="assets/pet.mp4" data-description="クマ、ネコ、イヌから相棒を選んで一緒に暮らす。書いたお手紙は、あなたのペットが相手の部屋までお届け。" data-action="アプリを開く">
             <div class="thumb"><img src="assets/pet.webp" width="1200" height="660" alt="丸いテーブルを囲むピンクのネコと黄色いクマ"></div>
             <div class="card-copy"><span class="category">ペット・手紙</span><h3 lang="en"><img class="wordmark" src="assets/logos/petmessenger.svg" alt="PetMessenger"></h3><span class="arrow" aria-hidden="true">↗</span></div>
           </a>
@@ -104,9 +115,8 @@
           </a>
         </li>
       </ul>
-      <button class="library-arrow library-next" type="button" aria-label="作品一覧を右へ" aria-controls="games" hidden><span class="chevron" aria-hidden="true"></span></button>
-      </div>
     </section>
   </main>
+  <footer class="site-footer"><div class="wrap"><span>企画・制作 Inouchi Ikuo</span><a href="https://ino0190.github.io/portfolio/" target="_blank" rel="noopener" aria-describedby="new-tab-hint">ポートフォリオ</a></div></footer>
 </body>
 </html>

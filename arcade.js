@@ -12,10 +12,9 @@
   const stillIntervalMs = 6000;
   const videoIntervalMs = 9000;
   let current = 0;
-  let chosen = null;
   let timer;
   let playing = !reducedMotion.matches;
-  let overLaunch = false;
+  let held = false; // ボタンやカードにマウスが乗っている間は、自動で切り替えない
 
   function updateVideoPlayback() {
     if (playing && !document.hidden && video.hasAttribute('src')) {
@@ -27,24 +26,20 @@
 
   function schedule() {
     clearTimeout(timer);
-    if (chosen !== null || !playing || cards.length < 2 || document.hidden || overLaunch || document.activeElement === launch) return;
+    if (!playing || cards.length < 2 || document.hidden || held || document.activeElement === launch) return;
     const interval = cards[current].dataset.video ? videoIntervalMs : stillIntervalMs;
     timer = setTimeout(() => select(current + 1, false), interval);
   }
   function setPlaying(value) {
     playing = value;
-    const stillChoice = chosen !== null && !cards[chosen].dataset.video;
-    let label = playing ? '動画と自動切り替えを一時停止' : '動画と自動切り替えを再開';
-    if (stillChoice) label = '自動切り替えを再開';
-    else if (chosen !== null && playing) label = 'プレビュー動画を一時停止';
-    rotation.textContent = playing && !stillChoice ? 'Ⅱ' : '▶';
+    const label = playing ? '動画と自動切り替えを一時停止' : '動画と自動切り替えを再開';
+    rotation.textContent = playing ? 'Ⅱ' : '▶';
     rotation.setAttribute('aria-label', label);
     rotation.title = label;
     updateVideoPlayback();
     schedule();
   }
   function step(delta) {
-    clearChoice();
     select(current + delta);
   }
   function select(index, announce = true) {
@@ -83,29 +78,25 @@
     step(event.key === 'ArrowRight' ? 1 : -1);
   });
   rotation.hidden = cards.length < 2;
-  function clearChoice() {
-    if (chosen !== null) cards[chosen].removeAttribute('aria-current');
-    chosen = null;
+  rotation.addEventListener('click', () => setPlaying(!playing));
+
+  // カードは1回で開く。マウスを少し止めると、上の大きな枠に紹介が出る。
+  let hoverTimer;
+  function hold(value) {
+    held = value;
+    schedule();
   }
-  const cardHint = document.querySelector('#card-hint');
-  cardHint.hidden = false;
   cards.forEach((card, index) => {
-    card.setAttribute('aria-describedby', 'card-hint new-tab-hint');
-    card.addEventListener('click', event => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      if (chosen === index) return;
-      event.preventDefault();
-      clearChoice();
-      chosen = index;
-      card.setAttribute('aria-current', 'true');
-      select(index);
-      if (feature.getBoundingClientRect().bottom <= 0) feature.scrollIntoView({block: 'end'});
+    card.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'mouse') return;
+      hold(true);
+      clearTimeout(hoverTimer);
+      if (index !== current) hoverTimer = setTimeout(() => select(index, false), 180);
     });
-  });
-  rotation.addEventListener('click', () => {
-    const resume = !playing || (chosen !== null && !cards[chosen].dataset.video);
-    if (resume) clearChoice();
-    setPlaying(resume);
+    card.addEventListener('pointerleave', () => {
+      clearTimeout(hoverTimer);
+      hold(false);
+    });
   });
   video.addEventListener('playing', () => {
     if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) video.hidden = false;
@@ -117,37 +108,11 @@
     schedule();
   });
   launch.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch') return;
-    overLaunch = true;
-    schedule();
+    if (event.pointerType !== 'touch') hold(true);
   });
-  launch.addEventListener('pointerleave', () => {
-    overLaunch = false;
-    schedule();
-  });
+  launch.addEventListener('pointerleave', () => hold(false));
   launch.addEventListener('focus', schedule);
   launch.addEventListener('blur', schedule);
-
-  const library = document.querySelector('.library-rail');
-  const list = document.querySelector('#games');
-  const libraryPrev = library.querySelector('.library-prev');
-  const libraryNext = library.querySelector('.library-next');
-  function updateLibraryArrows() {
-    const overflow = list.scrollWidth > library.clientWidth + 1;
-    libraryPrev.hidden = libraryNext.hidden = !overflow;
-    libraryPrev.disabled = list.scrollLeft <= 1;
-    libraryNext.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
-  }
-  function scrollLibrary(direction) {
-    const cardWidth = list.firstElementChild.getBoundingClientRect().width;
-    const gap = parseFloat(getComputedStyle(list).columnGap);
-    list.scrollBy({left: direction * (cardWidth + gap), behavior: reducedMotion.matches ? 'auto' : 'smooth'});
-  }
-  libraryPrev.addEventListener('click', () => scrollLibrary(-1));
-  libraryNext.addEventListener('click', () => scrollLibrary(1));
-  list.addEventListener('scroll', updateLibraryArrows, {passive: true});
-  new ResizeObserver(updateLibraryArrows).observe(library);
-  updateLibraryArrows();
 
   feature.hidden = false;
   select(0, false);
